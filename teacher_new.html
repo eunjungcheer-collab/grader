@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010150">
+<link rel="stylesheet" href="css/style.css?v=202612010230">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010150"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010150"></script>
-<script src="js/printpdf.js?v=202612010150"></script>
-<script src="js/vendor/pdf.min.js?v=202612010150"></script>
-<script src="js/config.js?v=202612010150"></script>
-<script src="js/api.js?v=202612010150"></script>
-<script src="js/common.js?v=202612010150"></script>
-<script src="js/ocr.js?v=202612010150"></script>
-<script src="js/bankcore.js?v=202612010150"></script>
-<script src="js/pdfui.js?v=202612010150"></script>
-<script src="js/pdfview.js?v=202612010150"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010230"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010230"></script>
+<script src="js/printpdf.js?v=202612010230"></script>
+<script src="js/vendor/pdf.min.js?v=202612010230"></script>
+<script src="js/config.js?v=202612010230"></script>
+<script src="js/api.js?v=202612010230"></script>
+<script src="js/common.js?v=202612010230"></script>
+<script src="js/ocr.js?v=202612010230"></script>
+<script src="js/bankcore.js?v=202612010230"></script>
+<script src="js/pdfui.js?v=202612010230"></script>
+<script src="js/pdfview.js?v=202612010230"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1534,7 +1534,7 @@ function showAutoReview(R) {
   if (nNeed) h += '<div class="card" style="border-color:#C1392B;"><b style="color:#C1392B;">✏️ 정답을 못 읽은 시험지 ' + nNeed + '개</b><div class="hint" style="margin:4px 0;">시험지는 등록됐지만, 아래 <b>빨간 칸</b>은 정답을 못 읽어 비워 뒀어요. 원본 PDF를 보고 채운 뒤 「저장」을 누르세요. 채우기 전에는 그 문항이 채점되지 않아요.</div></div>';
   if (R.reg.length) {
     h += '<div class="card"><b>📋 등록된 시험지 — 정답을 훑어보세요</b><div class="hint" style="margin:4px 0 10px;">칸 위 숫자가 문항 번호예요. 이상하면 고치고 「저장」을 누르세요. 빨간 칸은 형식이 이상한 값이에요. 복수정답은 24처럼 붙여 쓰고, 둘 중 하나만 맞아도 정답이면 2/4로 쓰세요.</div>';
-    R.reg.forEach((x, i) => { h += '<div class="rv-row" data-i="' + i + '" style="border-top:1px solid var(--line); padding:10px 0;"><div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">' + (x.pending ? '<label style="font-size:13px; font-weight:700; color:#1F3A6B; background:#E0E7FF; border-radius:6px; padding:3px 8px; cursor:pointer;"><input type="checkbox" class="rv-chk"' + (x.chk === false ? '' : ' checked') + ' style="width:auto; margin:0 4px 0 0; vertical-align:middle;">등록할 시험지</label> ' : '') + '<b class="rv-title">' + e(x.title) + '</b>' + (x.doneNote ? ' <span style="color:#15803D; font-weight:700; background:#DCFCE7; border-radius:6px; padding:2px 8px;">' + x.doneNote + '</span>' : '') + ' <button type="button" class="btn ghost rv-rename" style="padding:2px 9px; font-size:12px;">✏️ 이름 변경</button><span class="hint" style="margin:0;">' + x.answers.length + '문항 · ' + e(x.units.join(', ')) + '</span></div><div class="rv-usum" style="font-size:12px; color:#475569; margin:3px 0 0; line-height:1.6;">' + (x.pending ? '<b style="color:#C1392B;">⏸ ' + e(x.reason) + ' — 확인하고 OK를 눌러야 등록돼요 (그 전에는 저장되지 않아요)</b>' : unitSumHtml(x)) + '</div>' + (x.unread.length ? '<div style="color:#C1392B; font-size:13px; margin-top:4px;">✏️ 못 읽은 문항: ' + x.unread.join(', ') + '번 — 아래 그림을 보고 정답 칸에 적으세요</div><div class="rv-imgs">' + x.unread.map(n => '<div class="rv-img"><b>' + n + '번 &nbsp;<input type="text" class="pk-in ag-in" data-n="' + n + '" value="' + escapeHtml(x.answers[n - 1] || '') + '" maxlength="12" inputmode="numeric" placeholder="정답" style="width:70px; padding:3px 6px; margin:0; text-align:center; display:inline-block;"></b>' + ((x.pending || (x.bankIds && x.bankIds[i + 1])) ? '<div style="margin:2px 0;"><button type="button" class="btn outline pk-crop" data-n="' + (i + 1) + '" style="padding:2px 8px; font-size:12px;">✂ 문제 영역</button> <button type="button" class="btn outline pk-pick" data-n="' + (i + 1) + '" style="padding:2px 8px; font-size:12px;">🖍 답안 영역 선택(서술형)</button></div>' : '') + (x.unreadImg[n] ? '<img src="' + x.unreadImg[n] + '" alt="' + n + '번 정답 부분">' : '<span class="hint">그림 없음 — 원본 PDF에서 확인</span>') + '</div>').join('') + '</div>' : '') + (x.dash && x.dash.length ? '<details style="margin-top:6px;"><summary style="cursor:pointer; font-size:13px; color:#B45309;">🔎 주관식(-)으로 읽은 문항 ' + x.dash.join(', ') + '번 — 맞게 읽었는지 정답 그림 보기</summary><div class="rv-imgs">' + x.dash.map(n => '<div class="rv-img"><b>' + n + '번</b>' + (x.dashImg[n] ? '<img src="' + x.dashImg[n] + '" alt="' + n + '번 정답 부분">' : '<span class="hint">그림 없음 — 원본 PDF에서 확인</span>') + '</div>').join('') + '</div></details>' : '') + '<div class="rv-grid" style="margin-top:6px;"></div><div style="margin-top:6px;"><button type="button" class="btn ' + (x.pending ? 'primary' : 'ghost') + ' rv-save" style="padding:5px 12px;" disabled>' + (x.pending ? '✅ OK — 이 시험지 등록' : '저장') + '</button> <span class="hint rv-msg" style="margin:0;"></span> <button type="button" class="btn ghost rv-peekbtn" style="padding:5px 12px;">🔎 정답 이미지로 확인</button> <button type="button" class="btn primary rv-splitbtn" style="padding:5px 12px;">🖥 정답 쪽 보면서 입력 (좌우 화면)</button>' + (x.pending ? '' : ' <button type="button" class="btn outline rv-rebuild" style="padding:5px 12px;" title="원본 PDF를 다시 읽어, 서술형 평가기준표·고친 영역을 넣은 강사용 PDF를 새로 만들어요">📘 강사용 PDF 다시 만들기</button>' + ' <button type="button" class="btn outline rv-rebuild-st" style="padding:5px 12px;" title="원본 PDF를 다시 읽어, 정답·해설 쪽을 뺀 학생용 PDF(QR 포함)를 새로 만들어 바꿔요">📄 학생용 PDF 다시 만들기</button>') + '</div><div class="rv-peekbox" style="display:none;"></div><details class="rv-units" style="margin-top:8px;"><summary style="cursor:pointer; font-size:13px; color:var(--point);">🗂 단원·소단원 확인/수정</summary><div class="rv-ubody hint" style="margin-top:6px;">불러오는 중...</div></details></div>'; });
+    R.reg.forEach((x, i) => { h += '<div class="rv-row" data-i="' + i + '" style="border-top:1px solid var(--line); padding:10px 0;"><div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">' + (x.pending ? '<label style="font-size:13px; font-weight:700; color:#1F3A6B; background:#E0E7FF; border-radius:6px; padding:3px 8px; cursor:pointer;"><input type="checkbox" class="rv-chk"' + (x.chk === false ? '' : ' checked') + ' style="width:auto; margin:0 4px 0 0; vertical-align:middle;">등록할 시험지</label> ' : '') + '<b class="rv-title">' + e(x.title) + '</b>' + (x.doneNote ? ' <span style="color:#15803D; font-weight:700; background:#DCFCE7; border-radius:6px; padding:2px 8px;">' + x.doneNote + '</span>' : '') + ' <button type="button" class="btn ghost rv-rename" style="padding:2px 9px; font-size:12px;">✏️ 이름 변경</button><span class="hint" style="margin:0;">' + x.answers.length + '문항 · ' + e(x.units.join(', ')) + '</span></div><div class="rv-usum" style="font-size:12px; color:#475569; margin:3px 0 0; line-height:1.6;">' + (x.pending ? '<b style="color:#C1392B;">⏸ ' + e(x.reason) + ' — 확인하고 OK를 눌러야 등록돼요 (그 전에는 저장되지 않아요)</b>' : unitSumHtml(x)) + '</div>' + (x.unread.length ? '<div style="color:#C1392B; font-size:13px; margin-top:4px;">✏️ 못 읽은 문항: ' + x.unread.join(', ') + '번 — 아래 그림을 보고 정답 칸에 적으세요</div><div class="rv-imgs">' + x.unread.map(n => '<div class="rv-img"><b>' + n + '번 &nbsp;<input type="text" class="pk-in ag-in" data-n="' + n + '" value="' + escapeHtml(x.answers[n - 1] || '') + '" maxlength="12" inputmode="numeric" placeholder="정답" style="width:70px; padding:3px 6px; margin:0; text-align:center; display:inline-block;"></b>' + ((x.pending || (x.bankIds && x.bankIds[i + 1])) ? '<div style="margin:2px 0;"><button type="button" class="btn outline pk-crop" data-n="' + (i + 1) + '" style="padding:2px 8px; font-size:12px;">✂ 문제 영역</button> <button type="button" class="btn outline pk-pick" data-n="' + (i + 1) + '" style="padding:2px 8px; font-size:12px;">🖍 답안 영역 선택(서술형)</button></div>' : '') + (x.unreadImg[n] ? '<img src="' + x.unreadImg[n] + '" alt="' + n + '번 정답 부분">' : '<span class="hint">그림 없음 — 원본 PDF에서 확인</span>') + '</div>').join('') + '</div>' : '') + (x.dash && x.dash.length ? '<details style="margin-top:6px;"><summary style="cursor:pointer; font-size:13px; color:#B45309;">🔎 주관식(-)으로 읽은 문항 ' + x.dash.join(', ') + '번 — 맞게 읽었는지 정답 그림 보기</summary><div class="rv-imgs">' + x.dash.map(n => '<div class="rv-img"><b>' + n + '번</b>' + (x.dashImg[n] ? '<img src="' + x.dashImg[n] + '" alt="' + n + '번 정답 부분">' : '<span class="hint">그림 없음 — 원본 PDF에서 확인</span>') + '</div>').join('') + '</div></details>' : '') + '<div class="rv-grid" style="margin-top:6px;"></div><div style="margin-top:6px;"><button type="button" class="btn ' + (x.pending ? 'primary' : 'ghost') + ' rv-save" style="padding:5px 12px;" disabled>' + (x.pending ? '✅ OK — 이 시험지 등록' : '저장') + '</button> <span class="hint rv-msg" style="margin:0;"></span> <button type="button" class="btn ghost rv-peekbtn" style="padding:5px 12px;">🔎 정답 이미지로 확인</button> <button type="button" class="btn primary rv-splitbtn" style="padding:5px 12px;">🖥 정답 쪽 보면서 입력 (좌우 화면)</button>' + (x.pending ? ' <span style="white-space:nowrap;"><input type="text" class="rv-del" placeholder="29,30" title="없는 문항 번호 (예: 29,30 또는 29-30)" style="width:84px; margin:0; padding:5px 8px;"> <button type="button" class="btn outline rv-delbtn" style="padding:5px 12px; border-color:#B91C1C; color:#B91C1C;" title="잘못 잡힌 문항(없는 문항)을 지워요. 뒤 번호는 한 칸씩 당겨져요">🗑 없는 문항 지우기</button></span>' : ' <button type="button" class="btn outline rv-rebuild" style="padding:5px 12px;" title="원본 PDF를 다시 읽어, 서술형 평가기준표·고친 영역을 넣은 강사용 PDF를 새로 만들어요">📘 강사용 PDF 다시 만들기</button>' + ' <button type="button" class="btn outline rv-rebuild-st" style="padding:5px 12px;" title="원본 PDF를 다시 읽어, 정답·해설 쪽을 뺀 학생용 PDF(QR 포함)를 새로 만들어 바꿔요">📄 학생용 PDF 다시 만들기</button>') + '</div><div class="rv-peekbox" style="display:none;"></div><details class="rv-units" style="margin-top:8px;"><summary style="cursor:pointer; font-size:13px; color:var(--point);">🗂 단원·소단원 확인/수정</summary><div class="rv-ubody hint" style="margin-top:6px;">불러오는 중...</div></details></div>'; });
     if (nPend) h += '<div style="display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap;"><span class="hint" style="margin:0;">각 시험지의 「등록할 시험지」 칸에 체크한 것만 등록돼요. 체크하지 않은 시험지는 등록에서 제외돼요.</span><button type="button" class="btn primary" id="rv-allok" style="padding:12px 26px; font-size:16px;"></button></div>';
     h += '</div>';
   }
@@ -1592,6 +1592,25 @@ function showAutoReview(R) {
     const orig = x.answers.slice(); if (!x.pending) x.unread.forEach(n => { x.answers[n - 1] = ''; });
     buildAnswerGrid(row.querySelector('.rv-grid'), x.answers, () => { btn.disabled = false; msg.textContent = ''; }, HK());
     if (x.unread.length || x.pending) { btn.disabled = false; row.style.background = '#FFF7F5'; }
+    { const dbtn = row.querySelector('.rv-delbtn'), dinp = row.querySelector('.rv-del');      // 잘못 잡힌(없는) 문항 지우기 — OK 대기 시험지에서
+      if (dbtn) {
+        const go = async () => {
+          const list = parseNumList(dinp.value, x.answers.length);
+          if (!list.length) { alert('지울 문항 번호를 칸에 쓰세요. 예: 29,30 (또는 29-30)'); dinp.focus(); return; }
+          if (list.length >= x.answers.length) { alert('모든 문항을 지울 수는 없어요.'); return; }
+          if (!confirm(list.join('·') + '번 문항을 지울까요?\n\n· 뒤에 있는 문항 번호는 한 칸씩 앞으로 당겨져요.\n· 지운 문항은 문제은행에도 올라가지 않아요.')) return;
+          const w = x.fr && x.fr.contentWindow; if (!w || typeof w.removeQuestions !== 'function') { alert('이 시험지 창이 닫혔어요. 다시 올려 주세요.'); return; }
+          dbtn.disabled = true;
+          try { await w.removeQuestions(list, true); } catch (e) { alert('지우지 못했어요: ' + (e.message || e)); dbtn.disabled = false; return; }
+          const del = new Set(list), nn = n => n - list.filter(d => d < n).length, y = scrollY;
+          for (let k = list.length - 1; k >= 0; k--) x.answers.splice(list[k] - 1, 1);
+          const ra = a => (a || []).filter(n => !del.has(n)).map(nn), ro = o => { const r = {}; Object.keys(o || {}).forEach(k => { if (!del.has(+k)) r[nn(+k)] = o[k]; }); return r; };
+          x.unread = ra(x.unread); x.dash = ra(x.dash); if (Array.isArray(x.essay)) x.essay = ra(x.essay);
+          ['unreadImg', 'dashImg', 'qthumb', 'peekImgs'].forEach(k => { if (x[k]) x[k] = ro(x[k]); });
+          persistReview(R); showAutoReview(R); window.scrollTo(0, y);
+        };
+        dbtn.addEventListener('click', go); dinp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+      } }
     const det = row.querySelector('.rv-units');
     row.querySelector('.rv-rename').addEventListener('click', async () => {      // 시험지 이름 바꾸기
       const nt = (prompt('새 시험지 이름', x.title) || '').trim(); if (!nt || nt === x.title) return;
@@ -2253,11 +2272,11 @@ function parseNumList(str, max) {
   String(str || '').split(/[\s,，、]+/).filter(Boolean).forEach(t => { const m = t.match(/^(\d+)\s*[-~]\s*(\d+)$/); if (m) { for (let i = +m[1]; i <= Math.min(+m[2], max); i++) out.add(i); } else if (/^\d+$/.test(t) && +t >= 1 && +t <= max) out.add(+t); });
   return Array.from(out).sort((a, b) => a - b);
 }
-async function removeQuestions(list) {
+async function removeQuestions(list, noConfirm) {
   const total = parseInt($('question-count').value, 10) || 0;
   if (!list.length) { alert('지울 문항 번호를 쓰세요. 예: 29,30'); return; }
   if (list.length >= total) { alert('모든 문항을 지울 수는 없어요.'); return; }
-  if (!confirm(list.join('·') + '번 문항을 지울까요?\n\n· 뒤에 있는 문항 번호는 한 칸씩 앞으로 당겨져요.\n· 지운 문항은 문제은행에도 올라가지 않아요.')) return;
+  if (!noConfirm && !confirm(list.join('·') + '번 문항을 지울까요?\n\n· 뒤에 있는 문항 번호는 한 칸씩 앞으로 당겨져요.\n· 지운 문항은 문제은행에도 올라가지 않아요.')) return;
   // 지금 칸에 적힌 것(정답·주관식·복수정답·서술형)을 번호별로 적어 둔다
   const snap = {}; document.querySelectorAll('#boxes .ans-input').forEach(inp => { snap[+inp.dataset.n] = { v: inp.value, sub: inp.disabled, multi: inp.dataset.multi === '1', essay: inp.dataset.essay === '1' }; });
   const del = new Set(list), newNo = n => n - list.filter(d => d < n).length;
