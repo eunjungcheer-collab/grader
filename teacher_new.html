@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010720">
+<link rel="stylesheet" href="css/style.css?v=202612010740">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010720"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010720"></script>
-<script src="js/printpdf.js?v=202612010720"></script>
-<script src="js/vendor/pdf.min.js?v=202612010720"></script>
-<script src="js/config.js?v=202612010720"></script>
-<script src="js/api.js?v=202612010720"></script>
-<script src="js/common.js?v=202612010720"></script>
-<script src="js/ocr.js?v=202612010720"></script>
-<script src="js/bankcore.js?v=202612010720"></script>
-<script src="js/pdfui.js?v=202612010720"></script>
-<script src="js/pdfview.js?v=202612010720"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010740"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010740"></script>
+<script src="js/printpdf.js?v=202612010740"></script>
+<script src="js/vendor/pdf.min.js?v=202612010740"></script>
+<script src="js/config.js?v=202612010740"></script>
+<script src="js/api.js?v=202612010740"></script>
+<script src="js/common.js?v=202612010740"></script>
+<script src="js/ocr.js?v=202612010740"></script>
+<script src="js/bankcore.js?v=202612010740"></script>
+<script src="js/pdfui.js?v=202612010740"></script>
+<script src="js/pdfview.js?v=202612010740"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1251,7 +1251,8 @@ async function pushCropToServer(x, ctx, nums, say) {
   for (const n of nums) {
     const qid = x.bankIds && x.bankIds[n]; if (!qid) { fail.push(n + '번(문제은행에 없음)'); continue; }
     try { say('☁ ' + n + '번 문제 그림을 서버에 올리는 중...'); const q = sc.questions.find(z => z.num === n); const c = await rb(q);
-      const r = await callApi('updateQuestion', { password: getTeacherPassword(), id: qid, imgBase64: BankCore.canvasToBase64(c) }); if (r && r.ok) { ok++; regSave('q', x.id, n, { rect: q.rect, extra: q.extra || [] }); } else fail.push(n + '번'); } catch (e) { fail.push(n + '번'); }
+      let nr = null; try { nr = relNum(q, c); } catch (e) {}      // 영역을 바꾸면 그림 안의 옛 번호 위치도 달라지므로 같이 저장한다 (안 그러면 시험지에서 번호 덮는 자리가 틀어진다)
+      const r = await callApi('updateQuestion', { password: getTeacherPassword(), id: qid, imgBase64: BankCore.canvasToBase64(c), numRect: nr }); if (r && r.ok) { ok++; regSave('q', x.id, n, { rect: q.rect, extra: q.extra || [] }); } else fail.push(n + '번'); } catch (e) { fail.push(n + '번'); }
   }
   return { ok: ok, fail: fail };
 }

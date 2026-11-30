@@ -1065,6 +1065,7 @@ function actionUpdateQuestion_(p) {
     if (row < 0) return { ok: false, error: '문항을 찾을 수 없어요.' };
     if (newImgId) { const oldI = sheet.getRange(row, 7).getValue(); sheet.getRange(row, 7).setValue(newImgId); if (oldI) { try { DriveApp.getFileById(oldI).setTrashed(true); } catch (e) {} } }
     if (newExplId) { const oldE = sheet.getRange(row, 8).getValue(); sheet.getRange(row, 8).setValue(newExplId); if (oldE) { try { DriveApp.getFileById(oldE).setTrashed(true); } catch (e) {} } }
+    if (p.numRect !== undefined && p.imgBase64) sheet.getRange(row, 11).setValue(Array.isArray(p.numRect) && p.numRect.length === 4 ? JSON.stringify(p.numRect) : '');      // 문제 그림 영역을 고치면 그림 안의 번호 위치도 같이 바꾼다
     if (p.unit !== undefined) sheet.getRange(row, 2).setValue(p.unit);
     if (p.answer !== undefined) sheet.getRange(row, 3).setValue(normAns_(p.answer));
     if (p.difficulty !== undefined) sheet.getRange(row, 9).setValue(String(p.difficulty));
