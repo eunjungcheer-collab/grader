@@ -1,7 +1,9 @@
 // 사진(스캔)으로 된 시험지의 글자를 읽는다 (브라우저 안에서 tesseract.js로 읽고, 인터넷에 올리지 않는다).
 // 글자가 없는 쪽에서만 쓰이며, 읽은 글자 위치를 PDF 글자와 같은 모양으로 돌려줘서 문항 자르기가 그대로 동작한다.
 (function (root) {
-  const NW = 2;                  // 동시에 글자를 읽는 일꾼 수 (쪽을 나눠서 읽어 시간을 줄인다)
+  const ED = /[?&]ed=1/.test(location.search);      // 영역 수정용 숨은 창: 빨리 열리는 게 우선 → 일꾼을 더 쓰고 그림은 조금 작게 읽는다
+  if (ED && !root.__ocrW) root.__ocrW = 1200;
+  const NW = ED ? Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2))) : 2;                  // 동시에 글자를 읽는 일꾼 수 (쪽을 나눠서 읽어 시간을 줄인다)
   let pool = null, rr = 0;
   const base = () => new URL('js/vendor/tesseract/', document.baseURI).href;
   function loadScript(src) { return new Promise((res, rej) => { if (root.Tesseract) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('글자 읽기 모듈을 불러오지 못했어요')); document.head.appendChild(s); }); }
