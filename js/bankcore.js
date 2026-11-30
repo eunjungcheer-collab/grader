@@ -1708,7 +1708,7 @@
     if (opts.answers && opts.answers.length && opts.answers.length <= 50) {
       const n = opts.answers.length, groups = 5, rows = Math.ceil(n / groups), rowH = 22, labH = 24, SCt = 3, circ = '①②③④⑤⑥⑦⑧⑨';
       const eoT = essayOrdOf(opts.answers);
-      const fmt = (a, k) => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '-';      // 1~5 밖의 숫자나 너무 긴 숫자(서술형 답이 숫자로 읽힌 것)는 정답표에서 서술형으로 보인다
+      const fmt = (a, k) => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '';      // 1~5 밖의 숫자나 너무 긴 숫자(잘못 읽힌 정답)는 정답표에 겹쳐 찍지 않고 「(없음)」으로 둔다
       if (!t) return '(없음)'; if (t === '-') return eoT[k + 1] ? '서술형 ' + eoT[k + 1] + '번' : '서술형'; return t.split('/').filter(Boolean).map(g => g.split('').map(d => circ[parseInt(d, 10) - 1] || d).join(' ')).join(' 또는 '); };
       const FONTA = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif', tH = labH + rows * rowH + 4;
       const c = createCanvas(Math.round(areaW * SCt), Math.round(tH * SCt)), ctx = c.getContext('2d');
@@ -2033,7 +2033,7 @@
   // items: [{ base64, width, height, naturalW, num, answer, explBase64?, explW?, explH?, tag? }]
   function answerLabelPng(answer, widthPt, numStart, nums, given, essayNo) {
     const circ = '①②③④⑤⑥⑦⑧⑨', sc = 4, h = 16;
-    const one = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '-';      // 1~5 밖의 숫자나 너무 긴 숫자(서술형 답이 숫자로 읽힌 것)는 정답표에서 서술형으로 보인다
+    const one = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '';      // 1~5 밖의 숫자나 너무 긴 숫자(잘못 읽힌 정답)는 정답표에 겹쳐 찍지 않고 「(없음)」으로 둔다
       if (!t) return '?'; if (t === '-') return '서술형'; return t.split('/').filter(Boolean).map(g => g.split('').map(d => circ[parseInt(d, 10) - 1] || d).join(' ')).join(' 또는 '); };
     const t = Array.isArray(answer) ? 'multi' : String(answer == null ? '' : answer).replace(/[^0-9\-\/]/g, '');
     let txt;
@@ -2172,7 +2172,7 @@
   // opts: { studentName, examTitle, withExpl, blank(pt) }
   function wrongNoteLabelPng(entries, widthPt, mode) {
     const circ = '①②③④⑤⑥⑦⑧⑨', sc = 4, h = 18, FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
-    const fmt = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '-';      // 1~5 밖의 숫자나 너무 긴 숫자(서술형 답이 숫자로 읽힌 것)는 정답표에서 서술형으로 보인다
+    const fmt = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '';      // 1~5 밖의 숫자나 너무 긴 숫자(잘못 읽힌 정답)는 정답표에 겹쳐 찍지 않고 「(없음)」으로 둔다
       if (!t) return '(무응답)'; if (t === '-') return '서술형'; return t.split('/').filter(Boolean).map(g => g.split('').map(d => circ[parseInt(d, 10) - 1] || d).join(' ')).join(' 또는 '); };
     const c = createCanvas(Math.round(widthPt * sc), h * sc), ctx = c.getContext('2d');
     ctx.fillStyle = '#F3F4F6'; ctx.fillRect(0, 0, c.width, c.height);
@@ -2268,7 +2268,7 @@
   async function wrongNoteAnswersPage(doc, PDFLib, headImg, hdr, entries, qrImg, opts, inlineExpl) {
     const W = 595.28, H = 841.89, marginX = 30, SC = 3, perPage = 70, groups = 5, circ = '①②③④⑤⑥⑦⑧⑨';
     const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
-    const fmt = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '-';      // 1~5 밖의 숫자나 너무 긴 숫자(서술형 답이 숫자로 읽힌 것)는 정답표에서 서술형으로 보인다
+    const fmt = a => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '';      // 1~5 밖의 숫자나 너무 긴 숫자(잘못 읽힌 정답)는 정답표에 겹쳐 찍지 않고 「(없음)」으로 둔다
       if (!t) return '(없음)'; if (t === '-') return '서술형'; return t.split('/').filter(Boolean).map(g => g.split('').map(d => circ[parseInt(d, 10) - 1] || d).join(' ')).join(' 또는 '); };
     let result = null;
     for (let start = 0; start < entries.length; start += perPage) {
@@ -2429,7 +2429,7 @@
     const N = picks.length, perPage = 80, groups = 5;
     const circ = '①②③④⑤⑥⑦⑧⑨';
     const eoS = essayOrdOf(picks);
-    const fmt = (a, k) => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '-';      // 1~5 밖의 숫자나 너무 긴 숫자(서술형 답이 숫자로 읽힌 것)는 정답표에서 서술형으로 보인다
+    const fmt = (a, k) => { let t = String(a == null ? '' : a).replace(/[^0-9\-\/]/g, ''); if (t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t)) t = '';      // 1~5 밖의 숫자나 너무 긴 숫자(잘못 읽힌 정답)는 정답표에 겹쳐 찍지 않고 「(없음)」으로 둔다
       if (!t) return '(없음)'; if (t === '-') return eoS[k + 1] ? '서술형 ' + eoS[k + 1] + '번' : '서술형'; return t.split('/').filter(Boolean).map(g => g.split('').map(d => circ[parseInt(d, 10) - 1] || d).join(' ')).join(' 또는 '); };
     const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
     for (let start = 0; start < N || start === 0; start += perPage) {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>문제은행 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010800">
+<link rel="stylesheet" href="css/style.css?v=202612010840">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -86,11 +86,11 @@
   <div id="pager" class="sort-bar" style="justify-content:center;"></div>
 </template>
 
-<script src="js/config.js?v=202612010800"></script>
-<script src="js/api.js?v=202612010800"></script>
-<script src="js/common.js?v=202612010800"></script>
-<script src="js/bankcore.js?v=202612010800"></script>
-<script src="js/pdfui.js?v=202612010800"></script>
+<script src="js/config.js?v=202612010840"></script>
+<script src="js/api.js?v=202612010840"></script>
+<script src="js/common.js?v=202612010840"></script>
+<script src="js/bankcore.js?v=202612010840"></script>
+<script src="js/pdfui.js?v=202612010840"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -123,19 +123,19 @@ function fixUnitTargets() {
   });
   return out;
 }
-// 정답이 1~5가 아닌 이상한 숫자(서술형 답이 숫자로 읽힌 것)로 저장된 문항을 찾아 한꺼번에 서술형(-)으로 바꾼다
+// 정답이 1~5가 아닌 이상한 숫자(잘못 읽힌 값)로 저장된 문항을 찾아 정답을 비운다 (아래 「정답 없음」 필터로 모아서 다시 입력)
 function badAnsTargets() { return all.filter(x => { const t = String(x.answer == null ? '' : x.answer).replace(/[^0-9\-\/]/g, ''); return t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t); }); }
 function showFixAns() {
   const box = $('fix-ans'), list = badAnsTargets();
   if (!list.length) { box.style.display = 'none'; return; }
   box.style.display = 'block';
-  box.innerHTML = '⚠️ 정답이 이상한 숫자로 저장된 문항 <b>' + list.length + '개</b>가 있어요 (1~5번이 아니라 정답표에 겹쳐 찍히던 것). 서술형(-)으로 한꺼번에 바꿀까요?<div class="hint" style="margin:4px 0;">' + list.slice(0, 8).map(x => escapeHtml(String(x.source || '').slice(0, 30)) + ' ' + (x.num || '') + '번 → 「' + escapeHtml(String(x.answer).slice(0, 16)) + '」').join('<br>') + (list.length > 8 ? '<br>…' : '') + '</div><button type="button" class="btn primary" id="fix-ans-go" style="padding:6px 12px;">서술형(-)으로 바꾸기</button> <span class="hint" id="fix-ans-msg"></span>';
+  box.innerHTML = '⚠️ 정답이 이상한 숫자로 저장된 문항 <b>' + list.length + '개</b>가 있어요 (1~5번이 아니라 정답표에 겹쳐 찍히던 것). 잘못 읽힌 값이니 비워 두고, 「정답 없음」 문항으로 모아서 직접 다시 입력하게 할까요?<div class="hint" style="margin:4px 0;">' + list.slice(0, 8).map(x => escapeHtml(String(x.source || '').slice(0, 30)) + ' ' + (x.num || '') + '번 → 「' + escapeHtml(String(x.answer).slice(0, 16)) + '」').join('<br>') + (list.length > 8 ? '<br>…' : '') + '</div><button type="button" class="btn primary" id="fix-ans-go" style="padding:6px 12px;">정답 비우기</button> <span class="hint" id="fix-ans-msg"></span>';
   $('fix-ans-go').addEventListener('click', async () => {
     const b = $('fix-ans-go'); b.disabled = true; $('fix-ans-msg').textContent = '저장 중...';
     try {
-      const ups = list.map(x => ({ id: x.id, answer: '-' }));
+      const ups = list.map(x => ({ id: x.id, answer: '' }));
       for (let i = 0; i < ups.length; i += 40) { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups.slice(i, i + 40) }); if (!r.ok) throw new Error(r.error || '저장 실패'); }
-      list.forEach(x => { x.answer = '-'; });
+      list.forEach(x => { x.answer = ''; });
       render(); showFixAns(); alert('바꿨어요: ' + list.length + '개 문항');
     } catch (e) { $('fix-ans-msg').textContent = '⚠️ ' + e.message; b.disabled = false; }
   });
