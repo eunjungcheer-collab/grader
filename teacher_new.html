@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611301652">
+<link rel="stylesheet" href="css/style.css?v=202611301712">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,17 +162,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202611301652"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202611301652"></script>
-<script src="js/printpdf.js?v=202611301652"></script>
-<script src="js/vendor/pdf.min.js?v=202611301652"></script>
-<script src="js/config.js?v=202611301652"></script>
-<script src="js/api.js?v=202611301652"></script>
-<script src="js/common.js?v=202611301652"></script>
-<script src="js/ocr.js?v=202611301652"></script>
-<script src="js/bankcore.js?v=202611301652"></script>
-<script src="js/pdfui.js?v=202611301652"></script>
-<script src="js/pdfview.js?v=202611301652"></script>
+<script src="js/vendor/qrcode.min.js?v=202611301712"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202611301712"></script>
+<script src="js/printpdf.js?v=202611301712"></script>
+<script src="js/vendor/pdf.min.js?v=202611301712"></script>
+<script src="js/config.js?v=202611301712"></script>
+<script src="js/api.js?v=202611301712"></script>
+<script src="js/common.js?v=202611301712"></script>
+<script src="js/ocr.js?v=202611301712"></script>
+<script src="js/bankcore.js?v=202611301712"></script>
+<script src="js/pdfui.js?v=202611301712"></script>
+<script src="js/pdfview.js?v=202611301712"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -346,6 +346,7 @@ const rcClear = () => { Object.keys(RC).forEach(k => { delete RC[k]; }); };
 const TM = {}; const mark = k => { TM[k] = Math.round(performance.now()); };
 async function loadExamFile(file, ansOverride, opts) {
   mark('load0');
+  const ED = IS_PEEK && new URLSearchParams(location.search).get('ed') === '1';      // 영역 수정용 숨은 창: 문항 찾기만 하고 정답 읽기(사진 정답표 등 오래 걸리는 단계)는 건너뛴다
   showQueueNote();
   const mySeq = ++loadSeq, stale = () => mySeq !== loadSeq;
   $('error-banner').innerHTML = ''; $('qunit-hint-msg').innerHTML = '';
@@ -414,7 +415,7 @@ async function loadExamFile(file, ansOverride, opts) {
 
     // 정답이 글자가 아니라 도형(③ 같은 원숫자)으로 그려진 PDF: 모양을 보고 읽는다
     let glyphCount = 0;
-    try { glyphCount = await BankCore.readCircledAnswers(pdfInfo.doc, scanned); } catch (e) {}
+    if (!ED) try { glyphCount = await BankCore.readCircledAnswers(pdfInfo.doc, scanned); } catch (e) {}
     if (stale()) return;
     // 합친 PDF의 정답지 쪽은 정답 쪽으로 본다 (문제지에는 안 넣고 해설지로 따로 빼기 위해)
     if (appendedPages) { const s0 = scanned.pageCount - appendedPages + 1, ps = scanned.answerPages.slice(); for (let p = s0; p <= scanned.pageCount; p++) if (ps.indexOf(p) < 0) ps.push(p); scanned.answerPages = ps.sort((a, b) => a - b); }
@@ -422,7 +423,7 @@ async function loadExamFile(file, ansOverride, opts) {
     let sheetCount = 0, sheetNote = '';
     try {
       const have = Object.keys(scanned.answers).filter(n => scanned.answers[n] && scanned.answers[n].text).length;
-      if (have < Math.max(3, (scanned.questionCount || 0) * 0.5)) {
+      if (!ED && have < Math.max(3, (scanned.questionCount || 0) * 0.5)) {
         const lastQ0 = scanned.questionPages.length ? Math.max.apply(null, scanned.questionPages) : 0;
         const cand = [];
         for (let p = Math.max(1, lastQ0 + 1); p <= scanned.pageCount; p++) { const tc = await (await pdfInfo.doc.getPage(p)).getTextContent(); if (tc.items.filter(i => String(i.str).trim()).length < 12) cand.push(p); }
@@ -450,7 +451,7 @@ async function loadExamFile(file, ansOverride, opts) {
     let msg = '📄 ' + scanned.pageCount + '쪽 · 문항 ' + scanned.questionCount + '개를 찾았어요.';
     if (scanned.answerPages.length) msg += ' 정답·해설은 ' + scanned.answerPages[0] + '~' + scanned.answerPages[scanned.answerPages.length - 1] + '쪽에서 찾았어요.';
     window.__tailEssay = {};      // 정답표(객관식)가 끝난 뒤 번호 중에서, 보기(①②③…)가 없는 문항만 서술형으로 본다 (정답표를 일부만 읽었을 때 객관식을 서술형으로 잘못 보지 않게)
-    try { if (window.__tableMax) for (const q of scanned.questions) { if (q.num > window.__tableMax && q.num <= window.__tableMax + 8) { const t = await BankCore.textPreviewQ(pdfInfo.doc, q, 1500); if (!/[①②③④⑤]/.test(t)) window.__tailEssay[q.num] = true; } } } catch (e) { console.warn('서술형 판별 실패', e); }
+    try { if (window.__tableMax && !ED) for (const q of scanned.questions) { if (q.num > window.__tableMax && q.num <= window.__tableMax + 8) { const t = await BankCore.textPreviewQ(pdfInfo.doc, q, 1500); if (!/[①②③④⑤]/.test(t)) window.__tailEssay[q.num] = true; } } } catch (e) { console.warn('서술형 판별 실패', e); }
     let rubricCnt = 0;      // 서술형 기준표 쪽: 서술형 문항 번호별로 해설(모범답안)을 붙인다
     try {
       const tot = pdfInfo.doc.numPages;
@@ -503,9 +504,11 @@ async function loadExamFile(file, ansOverride, opts) {
     answerStartPage = scanned.answerPages[0] || (tableInfo && tableInfo.pages[0]) || (lastQ && lastQ < scanned.pageCount ? lastQ + 1 : scanned.pageCount);
     $('go-page').max = scanned.pageCount;
     if (stale()) return;
+    if (!ED) {
     pane = new PdfPane($('vscroll'));
     pane.onRedactionsChange = renderRedactList;
     await pane.setDoc(pdfInfo.doc, answerStartPage);
+    }
     if (stale()) return;
     await buildBoxes();
     if (stale()) return;
