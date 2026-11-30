@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험지 목록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611302140">
+<link rel="stylesheet" href="css/style.css?v=202612010105">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -45,11 +45,11 @@
   <div id="list-container" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/config.js?v=202611302140"></script>
-<script src="js/api.js?v=202611302140"></script>
-<script src="js/common.js?v=202611302140"></script>
-<script src="js/bankcore.js?v=202611302140"></script>
-<script src="js/pdfui.js?v=202611302140"></script>
+<script src="js/config.js?v=202612010105"></script>
+<script src="js/api.js?v=202612010105"></script>
+<script src="js/common.js?v=202612010105"></script>
+<script src="js/bankcore.js?v=202612010105"></script>
+<script src="js/pdfui.js?v=202612010105"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -188,12 +188,13 @@ renderHeader();
       const t = String(ex.title || '').replace(/[‐‑–—]/g, '-');
       const y = t.match(/(20\d\d)/), kind = (t.match(/중간|기말/) || [])[0] || '';
       let gr = 0, sem = 0, m;
-      if ((m = t.match(/([1-3])\s*학년\s*([12])\s*학기/))) { gr = +m[1]; sem = +m[2]; }
+      if ((m = t.match(/(?<!\d)([1-3])\s*학년\s*([12])\s*학기/))) { gr = +m[1]; sem = +m[2]; }
       else if ((m = t.match(/(?:^|[^\d])([1-3])\s*-\s*([12])\s*(?:학기)?(?![\d,.]|\s*단원)/))) { gr = +m[1]; sem = +m[2]; }
       else {
-        if ((m = t.match(/([1-3])\s*학년/))) gr = +m[1];
+        if ((m = t.match(/(?<!\d)([1-3])\s*학년(?!도)/))) gr = +m[1];      // 「2023학년도」의 3을 3학년으로 읽지 않는다
         if ((m = t.match(/([12])\s*학기/))) sem = +m[1];
       }
+      if (!gr) { const g6 = t.match(/과학\s*([1-3])(?!\d)/); if (g6) gr = +g6[1]; }      // 「과학2」처럼 과목 이름 뒤 숫자
       if (!gr) { const g3 = t.match(/[중고]\s*([1-3])(?!\s*-\s*\d)/); if (g3) gr = +g3[1]; }
       if (!gr) { const g4 = t.match(/[중고]\s*([1-3])\s*-\s*\d+(?:\s*,\s*\d+)*\s*단원/); if (g4) gr = +g4[1]; }      // 「중2-3,5단원」처럼 단원이 붙은 학년 표기
       if (!gr) { const g2 = String((ex.meta && ex.meta.grade) || '').match(/[초중고]([1-3])/); if (g2) gr = +g2[1]; }
