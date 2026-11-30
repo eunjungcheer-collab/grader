@@ -41,6 +41,7 @@
   }
   // 사진 시험지: 본문 읽기에서 놓친 문항 번호를, 번호가 모여 있는 세로 띠만 숫자 모드로 다시 읽어서 보충한다
   async function ocrFillNumbers(doc, pages) {
+    const over = () => !!root.__ocrDeadline && Date.now() > root.__ocrDeadline;      // 영역 수정 숨은 창: 번호 보충은 정해진 시간까지만 한다 (오래 걸리면 지금까지 찾은 것으로 연다)
     pages.forEach(pd => { if (pd.ocr) pd.items.forEach(it => { const m = /^(\d{1,2})[,;:]$/.exec(it.str); if (m) it.str = m[1] + '.'; }); });      // "10," 처럼 점이 쉼표로 읽힌 번호
     pages.forEach(pd => {       // 표의 번호 칸·머리글 목록("1. 2. 3. …")처럼 촘촘히 줄지은 번호(3개 이상이 28pt 안 간격으로 이어짐)는 문항 번호가 아니다
       if (!pd.ocr) return;
@@ -90,6 +91,7 @@
     const canv = {};
     const strips = async psm => {
       for (let pi = 0; pi < pages.length; pi++) {
+        if (over()) return;
         const pd = pages[pi]; if (!pd.ocr) continue;
         if (!canv[pi]) {
           const page = await doc.getPage(pi + 1), sc = 3.5, v2 = page.getViewport({ scale: sc });
@@ -123,6 +125,7 @@
     if (missing.some(n => !have[n])) {      // 그래도 못 찾은 번호는 앞뒤 번호 사이의 빈 구간만 줄 단위로 잘라 읽는다
       const sc = 3.5, split = k => ({ pi: Math.floor(k / 1e6), ci: Math.floor((k % 1e6) / 1e5), top: k % 1e5 });
       for (const n of missing.filter(v => !have[v])) {
+        if (over()) break;
         let lo = null, hi = null;
         Object.keys(have).forEach(k => { const c = have[k], v = c.num; if (v < n && (!lo || c.k > lo.k)) lo = c; if (v > n && (!hi || c.k < hi.k)) hi = c; });
         const a = lo ? split(lo.k) : { pi: 0, ci: 0, top: 0 }, z = hi ? split(hi.k) : { pi: pages.length - 1, ci: cols.length - 1, top: 1e5 - 1 };
@@ -133,7 +136,7 @@
         }
         let found = null;
         for (const r of regs) {
-          if (found || !pages[r.pi] || !pages[r.pi].ocr) continue;
+          if (found || over() || !pages[r.pi] || !pages[r.pi].ocr) continue;
           const cv = canv[r.pi]; if (!cv) continue;
           const c0 = cols[r.ci], X0 = Math.max(0, Math.floor((c0 - 10) * sc)), X1 = Math.min(cv.width, Math.ceil((c0 + 22) * sc));
           const Y0 = Math.max(0, Math.floor(r.y0 * sc)), Y1 = Math.min(cv.height, Math.ceil(r.y1 * sc));
@@ -149,7 +152,7 @@
           for (let y = 0; y < H; y++) { if (ink[y] > 1) { if (st < 0) st = y; gap = 0; } else if (st >= 0 && ++gap > 5) { if (y - gap - st >= 14) lines.push([st, y - gap]); st = -1; gap = 0; } }
           if (st >= 0) lines.push([st, H - 1]);
           for (const ln of lines.slice(0, 40)) {
-            if (found) break;
+            if (found || over()) break;
             const h = ln[1] - ln[0] + 8; if (h > 70) continue;
             const strip = document.createElement('canvas'); strip.width = W; strip.height = h;
             const sx = strip.getContext('2d'); sx.fillStyle = '#fff'; sx.fillRect(0, 0, W, h); sx.drawImage(cv, X0, Y0 + ln[0] - 4, W, h, 0, 0, W, h); { const id = sx.getImageData(0, 0, W, h), dd = id.data, yy0 = Y0 + ln[0] - 4; for (let y = 0; y < h; y++) { const sy = y + yy0 - Y0; if (sy < 0 || sy >= H) continue; for (let x = 0; x < W; x++) if (msk[sy * W + x]) { const o = (y * W + x) * 4; dd[o] = dd[o + 1] = dd[o + 2] = 255; } } sx.putImageData(id, 0, 0); }
@@ -776,6 +779,7 @@
       if (onProgress) onProgress(p, n);
     }
 
+    if (/[?&]ed=1/.test((root.location && root.location.search) || '')) root.__ocrDeadline = Date.now() + 40000;
     if (pages.some(pd => pd.ocr)) { try { await ocrFillNumbers(doc, pages); } catch (e) { if (root.console) console.warn('OCR 번호 보충 실패', e); } }
 
     // 1) 문항 번호 글자 크기 = "서로 다른 번호가 가장 많이 나오는 크기 중 가장 큰 것"
