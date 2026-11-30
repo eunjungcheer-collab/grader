@@ -132,12 +132,18 @@ async function wnComposeDocs(s, g, kind, files, opt, qrBase64) {
   }
   return out;
 }
-// 여러 문서를 한 PDF로 합친다 (앞 문서가 홀수 쪽이면 빈 쪽을 끼워 다음 시험이 새 장 앞면에서 시작하게 한다)
-async function wnMerge(docs) {
+// PDF 안에 「양면 인쇄(긴 변 넘김)」 기본값을 적어 둔다 → PDF 뷰어(크롬·Edge·Acrobat)의 인쇄 창이 이 값을 읽어 양면을 기본으로 켠다
+function wnDuplex(doc) {
+  try { const L = PDFLib; doc.catalog.set(L.PDFName.of('ViewerPreferences'), doc.context.obj({ Duplex: L.PDFName.of('DuplexFlipLongEdge'), PrintScaling: L.PDFName.of('None') })); } catch (e) {}
+  return doc;
+}
+// 여러 문서를 한 PDF로 합친다. 시험지끼리는 빈 쪽 없이 이어 붙인다(양면 인쇄에서 앞 시험지의 뒷면에 다음 시험지가 이어짐 → 종이 절약).
+// pad=true 일 때만 앞 문서가 홀수 쪽이면 빈 쪽을 한 장 끼워 다음 문서가 새 장 앞면에서 시작하게 한다 (학생용 ↔ 정답·해설 사이에만 쓴다).
+async function wnMerge(docs, pad) {
   const out = await PDFLib.PDFDocument.create();
   for (let i = 0; i < docs.length; i++) {
     const pgs = await out.copyPages(docs[i], docs[i].getPageIndices()); pgs.forEach(p => out.addPage(p));
-    if (i < docs.length - 1 && out.getPageCount() % 2 === 1) out.addPage([595.28, 841.89]);
+    if (pad && i < docs.length - 1 && out.getPageCount() % 2 === 1) out.addPage([595.28, 841.89]);
   }
   return out;
 }
@@ -178,12 +184,12 @@ async function wnBuild(records, kind, files, opt, say, prog) {
   if (one) {      // 학생용 + 정답·해설을 한 파일로: 정답·해설은 새 장의 앞면(홀수 쪽)에서 시작 — 학생용이 5쪽이면 6쪽은 빈 쪽, 7쪽부터 정답
     say('학생용과 정답·해설을 한 파일로 합치는 중...');
     const st = parts.student.length > 1 ? await wnMerge(parts.student) : parts.student[0], an = parts.answers.length > 1 ? await wnMerge(parts.answers) : parts.answers[0];
-    const m = await wnMerge([st, an]); await BankCore.addPageNumbers(PDFLib, m); out.combined = await m.save();
+    const m = await wnMerge([st, an], true); await BankCore.addPageNumbers(PDFLib, m); wnDuplex(m); out.combined = await m.save();
   }
   for (const k of ['student', 'answers', 'teacher']) {
     if (!parts[k].length || (one && k !== 'teacher')) continue;
     say('PDF 합치는 중...'); const m = parts[k].length > 1 ? await wnMerge(parts[k]) : parts[k][0];
-    await BankCore.addPageNumbers(PDFLib, m); out[k] = await m.save();
+    await BankCore.addPageNumbers(PDFLib, m); wnDuplex(m); out[k] = await m.save();
   }
   return out;
 }
