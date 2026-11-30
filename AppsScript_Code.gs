@@ -166,6 +166,8 @@ function handle_(e) {
       case 'deleteExam': result = actionDeleteExam_(params); break;
       case 'deleteExams': result = actionDeleteExams_(params); break;
       case 'getExamPdf': result = actionGetExamPdf_(params); break;
+      case 'getExamOcr': result = actionGetExamOcr_(params); break;
+      case 'saveExamOcr': result = actionSaveExamOcr_(params); break;
       case 'mergeUpload': result = actionMergeUpload_(params); break;
       case 'retryWrongLog': result = actionRetryWrongLog_(params); break;
       case 'mergeSession': result = actionMergeSession_(params); break;
@@ -1863,6 +1865,32 @@ function actionMergeDelete_(p) {
   return { ok: true, kindAware: true };
 }
 
+// 사진(스캔) 시험지의 글자 읽기 결과를 시험지별로 보관한다 → 다른 컴퓨터에서 영역 조정을 열어도 다시 읽지 않는다.
+// 「OcrCache」 시트에 (시험 id, 조각 번호, 글자 덩어리)로 나눠 저장한다 (한 칸 5만 글자 제한 때문에 4만 글자씩 나눔).
+const OCR_CACHE_SHEET_ = 'OcrCache';
+function actionGetExamOcr_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(OCR_CACHE_SHEET_);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, text: '' };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().filter(function (r) { return String(r[0]) === String(p.id); });
+  rows.sort(function (a, b) { return Number(a[1]) - Number(b[1]); });
+  return { ok: true, text: rows.map(function (r) { return String(r[2]); }).join('') };
+}
+function actionSaveExamOcr_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const text = String(p.text || ''), id = String(p.id || '');
+  if (!id || !text) return { ok: false, error: '내용이 없어요.' };
+  if (text.length > 400000) return { ok: false, error: '글자 읽기 결과가 너무 커요.' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ensureSheet_(ss, OCR_CACHE_SHEET_, ['id', 'part', 'text']);
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const last = sh.getLastRow();
+    if (last >= 2) { const ids = sh.getRange(2, 1, last - 1, 1).getValues(); for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) sh.deleteRow(i + 2); }
+    const rows = []; for (let i = 0, k = 0; i < text.length; i += 40000, k++) rows.push([id, k, text.substring(i, i + 40000)]);
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
 function actionGetExamPdf_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   const ss = SpreadsheetApp.getActiveSpreadsheet();

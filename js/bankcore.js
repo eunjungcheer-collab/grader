@@ -192,6 +192,28 @@
   function _ocrDb() { return new Promise((res, rej) => { try { const q = indexedDB.open('grader_ocr', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }); }
   async function _ocrGet(key) { if (!key) return null; try { const db = await _ocrDb(); return await new Promise(res => { const r = db.transaction('p').objectStore('p').get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
   async function _ocrPut(key, items) { if (!key) return; try { const db = await _ocrDb(); await new Promise(res => { const t = db.transaction('p', 'readwrite'); t.objectStore('p').put(items, key); t.oncomplete = () => res(); t.onerror = () => res(); t.onabort = () => res(); }); } catch (e) {} }
+  // 다른 컴퓨터에서도 쓰도록 서버에 올리고 내려받기 위한 묶음: 이 PDF(지문)의 글자 읽기 결과를 짧은 배열로 줄여서 꺼내고 / 다시 넣는다
+  async function ocrCacheDump(fp) {
+    if (!fp) return null;
+    const db = await _ocrDb(), pre = _OCR_VER + '|' + fp + '|';
+    return await new Promise(res => {
+      const out = {}, r = db.transaction('p').objectStore('p').openCursor();
+      r.onsuccess = e => { const c = e.target.result; if (!c) return res(Object.keys(out).length ? out : null);
+        if (String(c.key).indexOf(pre) === 0) out[c.key] = (c.value || []).map(it => [it.str, rd(it.x), rd(it.w), it.size, rd(it.top), rd(it.bottom), rd(it.base), it.sentinel ? 1 : 0, it.rightInk === undefined ? null : rd(it.rightInk), it.colTop === undefined ? null : rd(it.colTop)]);
+        c.continue(); };
+      r.onerror = () => res(null);
+    });
+    function rd(v) { return Math.round(v * 10) / 10; }
+  }
+  async function ocrCacheLoad(map) {
+    let n = 0;
+    for (const k of Object.keys(map || {})) {
+      if (k.indexOf(_OCR_VER + '|') !== 0 || await _ocrGet(k)) continue;
+      const items = (map[k] || []).map(a => { const it = { str: a[0], x: a[1], w: a[2], size: a[3], top: a[4], bottom: a[5], base: a[6] }; if (a[7]) it.sentinel = 1; if (a[8] !== null && a[8] !== undefined) it.rightInk = a[8]; if (a[9] !== null && a[9] !== undefined) it.colTop = a[9]; return it; });
+      await _ocrPut(k, items); n++;
+    }
+    return n;
+  }
   async function ocrItems(doc, page, vp, pageNum) {
     let m = _ocrMemo.get(doc); if (!m) { m = {}; _ocrMemo.set(doc, m); }
     if (!m[pageNum]) m[pageNum] = (async () => {
@@ -4568,7 +4590,7 @@
     fitNumRect: fitNumRect,
     clearHeaderDecor: clearHeaderDecor,
     scanPdf: scanPdf, addRubricExplanations: addRubricExplanations, parseAnswerTable: parseAnswerTable, readCircledAnswers: readCircledAnswers, readLabeledImageAnswers: readLabeledImageAnswers, bookExplanations: bookExplanations, extendCutQuestions: extendCutQuestions, parseBookToc: parseBookToc, coverTitleSpotByPixels: coverTitleSpotByPixels, buildBookTocFromHeaders: buildBookTocFromHeaders, readDapAnswers: readDapAnswers, buildBookTocFromSectionStarts: buildBookTocFromSectionStarts, readScannedAnswerSheet: readScannedAnswerSheet, readSheetCanvas: readSheetCanvas, subjectiveGuess: subjectiveGuess, difficultyScores: difficultyScores, difficultyScore: difficultyScore, classifyByRank: classifyByRank, renderRect: renderRect, renderQuestion: renderQuestion, renderExplanation: renderExplanation, canvasToBase64: canvasToBase64,
-    textPreview: textPreview, textPreviewQ: textPreviewQ, composeTeacherPdf: composeTeacherPdf, essayOrdOf: essayOrdOf, composeWrongNotePdf: composeWrongNotePdf, hideExplAnswer: hideExplAnswer, answerLabelPng: answerLabelPng, composeExamPdf: composeExamPdf, answerSheetDoc: answerSheetDoc, mergePdfs: mergePdfs, addPageNumbers: addPageNumbers,
+    ocrCacheDump: ocrCacheDump, ocrCacheLoad: ocrCacheLoad, textPreview: textPreview, textPreviewQ: textPreviewQ, composeTeacherPdf: composeTeacherPdf, essayOrdOf: essayOrdOf, composeWrongNotePdf: composeWrongNotePdf, hideExplAnswer: hideExplAnswer, answerLabelPng: answerLabelPng, composeExamPdf: composeExamPdf, answerSheetDoc: answerSheetDoc, mergePdfs: mergePdfs, addPageNumbers: addPageNumbers,
     textSimilarity: textSimilarity, findSimilarQuestions: findSimilarQuestions,
     _parseKeyTable: parseKeyTable, _parseImageKeyTable: parseImageKeyTable, _readImageTable: readImageTable, detectOptionMarkers: detectOptionMarkers, detectOptionMarkersB64: detectOptionMarkersB64, detectBogiMarks: detectBogiMarks, detectBogiMarksB64: detectBogiMarksB64, findSourceMarks: findSourceMarks, sourceMarkRects: sourceMarkRects, applyRedactions: applyRedactions, boxAround: boxAround, stampTitleHeader: stampTitleHeader, _eraseTopRemnants: eraseTopRemnants, _headerPng: headerPng, findHeaderCluster: findHeaderCluster, findTitleBox: findTitleBox, replaceTitleBox: replaceTitleBox, findSchoolTitle: findSchoolTitle, replaceSchoolTitle: replaceSchoolTitle, stripYellowHighlights: stripYellowHighlights, findWatermarkCandidates: findWatermarkCandidates, findPhraseMatches: findPhraseMatches,
     _pageItems: pageItems, eraseEdgeRules: eraseEdgeRules, cleanImageBase64: cleanImageBase64,

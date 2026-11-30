@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611301858">
+<link rel="stylesheet" href="css/style.css?v=202611301948">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,17 +162,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202611301858"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202611301858"></script>
-<script src="js/printpdf.js?v=202611301858"></script>
-<script src="js/vendor/pdf.min.js?v=202611301858"></script>
-<script src="js/config.js?v=202611301858"></script>
-<script src="js/api.js?v=202611301858"></script>
-<script src="js/common.js?v=202611301858"></script>
-<script src="js/ocr.js?v=202611301858"></script>
-<script src="js/bankcore.js?v=202611301858"></script>
-<script src="js/pdfui.js?v=202611301858"></script>
-<script src="js/pdfview.js?v=202611301858"></script>
+<script src="js/vendor/qrcode.min.js?v=202611301948"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202611301948"></script>
+<script src="js/printpdf.js?v=202611301948"></script>
+<script src="js/vendor/pdf.min.js?v=202611301948"></script>
+<script src="js/config.js?v=202611301948"></script>
+<script src="js/api.js?v=202611301948"></script>
+<script src="js/common.js?v=202611301948"></script>
+<script src="js/ocr.js?v=202611301948"></script>
+<script src="js/bankcore.js?v=202611301948"></script>
+<script src="js/pdfui.js?v=202611301948"></script>
+<script src="js/pdfview.js?v=202611301948"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1170,6 +1170,28 @@ const regSave = (k, id, n, v) => {
   try { const o = regLoad(k, id); o[n] = v; localStorage.setItem('qr_reg_' + k + '_' + id, JSON.stringify(o)); } catch (e) {}
   if (k === 'q' || k === 'a') { try { callApi('saveExamRegions', { password: getTeacherPassword(), id: id, kind: k, n: n, value: v }).then(r => { if (!r || !r.ok) console.warn('영역 서버 저장 실패', r && r.error); }).catch(e => console.warn('영역 서버 저장 실패', e)); } catch (e) {} }      // 서버에도 보관해서 다른 컴퓨터에서도 이어 고칠 수 있게 한다
 };
+// 사진 PDF 글자 읽기 결과를 서버(OcrCache 시트)에도 보관한다 → 다른 컴퓨터에서 영역 조정을 열어도 다시 읽지 않고 바로 열린다.
+// (서버 Apps Script가 옛 버전이면 조용히 건너뛰고, 이 컴퓨터 저장만 쓴다)
+const OCR_DONE = {};
+const pdfFp = doc => { try { return (doc.fingerprints && doc.fingerprints[0]) || doc.fingerprint || ''; } catch (e) { return ''; } };
+async function gzB64(str) { const cs = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip')), buf = new Uint8Array(await new Response(cs).arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192)); return btoa(s); }
+async function ungzB64(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function ocrUpload(examId, fp) {
+  try {
+    if (!examId || OCR_DONE[examId]) return; fp = fp || (pdfInfo && pdfInfo.doc ? pdfFp(pdfInfo.doc) : ''); if (!fp) return;
+    const f = await BankCore.ocrCacheDump(fp); if (!f) return;
+    OCR_DONE[examId] = 1;
+    const r = await callApi('saveExamOcr', { password: getTeacherPassword(), id: examId, text: await gzB64(JSON.stringify({ v: 1, f: f })) });
+    if (!r || !r.ok) { delete OCR_DONE[examId]; console.warn('글자 읽기 결과 서버 저장 실패', r && r.error); }
+  } catch (e) { delete OCR_DONE[examId]; }
+}
+async function ocrPreload(examId) {
+  try {
+    if (!examId || OCR_DONE['p' + examId]) return; OCR_DONE['p' + examId] = 1;
+    const r = await callApi('getExamOcr', { password: getTeacherPassword(), id: examId });
+    if (r && r.ok && r.text) { const v = JSON.parse(await ungzB64(r.text)); if (v && v.f) { await BankCore.ocrCacheLoad(v.f); OCR_DONE[examId] = 1; } }
+  } catch (e) {}
+}
 // 서버에 보관된 영역을 이 브라우저 기억에 합친다 (서버에 있는 것이 우선). 시험지당 한 번만 가져온다.
 const REG_SYNCED = {};
 async function regSync(id) {
@@ -1189,6 +1211,7 @@ async function editorCtx(x, say) {
   let c = EDCTX.get(x); if (c && c.fr.isConnected) return c;
   if (say) say('⏳ 원본 PDF를 불러오는 중... (몇 초 걸려요)');
   const pair = await ensurePair(x, say); if (!pair) throw new Error('원본 PDF를 다시 찾지 못했어요.');
+  await ocrPreload(x.id);      // 다른 컴퓨터에서 이미 글자를 읽어 서버에 올려 둔 게 있으면 받아 와서 다시 읽지 않는다
   const fr = await new Promise((resolve, reject) => {
     const f = document.createElement('iframe'); f.src = 'teacher_new.html?child=1&peek=1&ed=1';
     f.style.cssText = 'position:fixed; left:0; top:0; width:1300px; height:900px; border:0; opacity:0; pointer-events:none; z-index:-1;';
@@ -1203,6 +1226,7 @@ async function editorCtx(x, say) {
     f.addEventListener('load', async () => { try { try { f.contentWindow.addEventListener('error', ev => { lastErr = ev.message || ''; }); f.contentWindow.addEventListener('unhandledrejection', ev => { lastErr = String((ev.reason && ev.reason.message) || ev.reason || ''); }); } catch (e) {} await new Promise(r => setTimeout(r, 400)); await f.contentWindow.loadExamFile(pair.file, pair.ans); } catch (e) { fin(); f.remove(); reject(e); } }, { once: true });
     document.body.appendChild(f);
   });
+  try { ocrUpload(x.id, pdfFp(fr.contentWindow.eval('pdfInfo.doc'))); } catch (e) {}      // 방금 읽은 결과를 서버에 올려 둔다
   if (!x.qthumb) x.qthumb = {};
   c = { fr: fr, qthumb: x.qthumb, examId: x.id };
   if (!x.pending) await regSync(x.id);
@@ -2653,6 +2677,7 @@ $('new-exam-form').addEventListener('submit', async function (e) {
       }
     }
     mark('end'); rcClear(); hideSpinner();
+    if (res.ok && !IS_PEEK) { try { await ocrUpload(examId); } catch (e) {} }
     if (res.ok && queueTotal > 1) {
       if (bankWarning) { if (window.__auto) queueNotes.push(title + ': ' + bankWarning); else alert(bankWarning); }
       queueDoneTitles.push(title); queueDoneIds.push(examId);
