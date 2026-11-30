@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 조합 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010510">
+<link rel="stylesheet" href="css/style.css?v=202612010540">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,15 +20,15 @@
   <div id="content" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010510"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010510"></script>
-<script src="js/config.js?v=202612010510"></script>
-<script src="js/api.js?v=202612010510"></script>
-<script src="js/common.js?v=202612010510"></script>
-<script src="js/bankcore.js?v=202612010510"></script>
-<script src="js/vendor/pdf.min.js?v=202612010510"></script>
-<script src="js/printpdf.js?v=202612010510"></script>
-<script src="js/pdfui.js?v=202612010510"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010540"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010540"></script>
+<script src="js/config.js?v=202612010540"></script>
+<script src="js/api.js?v=202612010540"></script>
+<script src="js/common.js?v=202612010540"></script>
+<script src="js/bankcore.js?v=202612010540"></script>
+<script src="js/vendor/pdf.min.js?v=202612010540"></script>
+<script src="js/printpdf.js?v=202612010540"></script>
+<script src="js/pdfui.js?v=202612010540"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -617,7 +617,7 @@ function orphanLinks(picks) {
   picks.forEach(q => {
     if (!q.num) return;
     const r = headOf(q); if (!r || r === q.num) return;
-    const root = (bySrc[q.source] || []).find(x => x.num === r);
+    const root = (bySrc[q.source] || []).find(x => x.num === r && x.kind === q.kind);      // 종류(일반·기출)가 다른 문항은 끌어오지 않는다
     if (root && !picks.some(p => p.id === root.id)) out.push({ q: q, root: root });
   });
   return out;
@@ -633,7 +633,7 @@ function expandGroups(picks) {
     if (!root) { seen.add(q.id); out.push(q); return; }
     const noUq = z => !z.unit || /미지정/.test(String(z.unit));
     // 같은 지문을 쓰는 문항만 함께 넣는다. 단원이 서로 다른 문항은 연결이 잘못 읽힌 것일 수 있어서 끌어오지 않는다 (선택하지 않은 단원 문항이 섞이던 원인 후보)
-    const mates = (bySrc[q.source] || []).filter(x => (x.num === root || headOf(x) === root) && (x === q || noUq(x) || noUq(q) || unitNoOf(x) === unitNoOf(q))).sort((a, b) => a.num - b.num);
+    const mates = (bySrc[q.source] || []).filter(x => (x.num === root || headOf(x) === root) && (x === q || x.kind === q.kind) && (x === q || noUq(x) || noUq(q) || unitNoOf(x) === unitNoOf(q))).sort((a, b) => a.num - b.num);
     if (mates.length < 2) { seen.add(q.id); out.push(q); return; }
     mates.forEach(x => { if (seen.has(x.id)) return; seen.add(x.id); out.push(x); if (!picks.some(p => p.id === x.id)) added++; });
   });
