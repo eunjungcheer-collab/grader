@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611302012">
+<link rel="stylesheet" href="css/style.css?v=202611302030">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,17 +162,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202611302012"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202611302012"></script>
-<script src="js/printpdf.js?v=202611302012"></script>
-<script src="js/vendor/pdf.min.js?v=202611302012"></script>
-<script src="js/config.js?v=202611302012"></script>
-<script src="js/api.js?v=202611302012"></script>
-<script src="js/common.js?v=202611302012"></script>
-<script src="js/ocr.js?v=202611302012"></script>
-<script src="js/bankcore.js?v=202611302012"></script>
-<script src="js/pdfui.js?v=202611302012"></script>
-<script src="js/pdfview.js?v=202611302012"></script>
+<script src="js/vendor/qrcode.min.js?v=202611302030"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202611302030"></script>
+<script src="js/printpdf.js?v=202611302030"></script>
+<script src="js/vendor/pdf.min.js?v=202611302030"></script>
+<script src="js/config.js?v=202611302030"></script>
+<script src="js/api.js?v=202611302030"></script>
+<script src="js/common.js?v=202611302030"></script>
+<script src="js/ocr.js?v=202611302030"></script>
+<script src="js/bankcore.js?v=202611302030"></script>
+<script src="js/pdfui.js?v=202611302030"></script>
+<script src="js/pdfview.js?v=202611302030"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1206,7 +1206,17 @@ async function regSync(id) {
 const markEdited = id => { try { localStorage.setItem('qr_edit_ts_' + id, String(Date.now())); } catch (e) {} };
 const editTs = id => { try { return +(localStorage.getItem('qr_edit_ts_' + id) || 0); } catch (e) { return 0; } };
 const EDCTX = new WeakMap();
-async function editorCtx(x, say) {
+// 같은 시험지의 영역 조정을 두 번 이상 누르면 숨은 읽기 창이 여러 개 떠서 서로 느리게 만들고 시간 표시도 겹쳤다 → 읽는 중이면 새로 시작하지 않고 진행 중인 것을 같이 기다린다
+const EDPEND = new Map();
+function editorCtx(x, say) {
+  if (x.pending) return Promise.resolve(x);
+  if (EDPEND.has(x)) { const pr = EDPEND.get(x); pr.sayers.push(say); return pr.p; }
+  const pr = { sayers: [say] };
+  const sayAll = m => pr.sayers.forEach(f => { try { f && f(m); } catch (e) {} });
+  pr.p = editorCtxRun(x, sayAll).finally(() => EDPEND.delete(x));
+  EDPEND.set(x, pr); return pr.p;
+}
+async function editorCtxRun(x, say) {
   if (x.pending) return x;
   let c = EDCTX.get(x); if (c && c.fr.isConnected) return c;
   if (say) say('⏳ 원본 PDF를 불러오는 중... (몇 초 걸려요)');
@@ -1302,7 +1312,7 @@ function agHooks(x, afterPick, afterCrop, say, essayCb) {
     essay: n => { if (essayCb) essayCb(n); },
     pick: async n => { try { const ctx = await editorCtx(x, S); openAnswerPicker(ctx, n, async (nn, url) => { if (!x.pending) { try { const inBank = await pushPickToServer(x, ctx, nn, S); let m = inBank ? '✅ ' + nn + '번 답안 영역이 서버에 저장됐어요 (서술형으로 표시)' : '✅ ' + nn + '번 정답을 서술형(-)으로 저장했어요 (문제은행에 없는 문항이라 해설 그림은 못 붙였어요)'; regSave('t', x.id, nn, url); S(m);
           try { await rebuildTeacherPdf(x, ctx, S); m += ' · 강사용 PDF도 새로 만들었어요'; } catch (e2) { m += ' (⚠️ 강사용 PDF는 새로 만들지 못했어요: ' + e2.message + ')'; } S(m); bigToast(m, true); } catch (e) { S('⚠️ ' + e.message); bigToast('⚠️ 저장하지 못했어요: ' + e.message, false); return; } } else bigToast('✅ ' + nn + '번 답안 영역을 적용했어요 (아직 등록 전이라 「OK — 이 시험지 등록」을 누를 때 저장돼요)', true); afterPick(nn, url); }); } catch (e) { S('⚠️ ' + e.message); alert(e.message); } },
-    crop: async n => { try { const ctx = await editorCtx(x, S); openCropEditor(ctx, n, async nums => { if (!x.pending) { const r = await pushCropToServer(x, ctx, nums, S); let m = r.fail.length ? '⚠️ 서버에 저장하지 못한 문항: ' + r.fail.join(', ') + (r.ok ? ' (나머지 ' + r.ok + '개는 저장됨)' : '') : '✅ ' + nums.join(', ') + '번 문제 영역이 서버에 저장됐어요'; S(m);
+    crop: async n => { try { const ctx = await editorCtx(x, S); if (document.querySelector('.cr-body')) return; openCropEditor(ctx, n, async nums => { if (!x.pending) { const r = await pushCropToServer(x, ctx, nums, S); let m = r.fail.length ? '⚠️ 서버에 저장하지 못한 문항: ' + r.fail.join(', ') + (r.ok ? ' (나머지 ' + r.ok + '개는 저장됨)' : '') : '✅ ' + nums.join(', ') + '번 문제 영역이 서버에 저장됐어요'; S(m);
           try { await rebuildTeacherPdf(x, ctx, S); m += ' · 강사용 PDF도 새로 만들었어요'; } catch (e2) { m += ' (⚠️ 강사용 PDF는 새로 만들지 못했어요: ' + e2.message + ')'; } S(m); bigToast(m, !r.fail.length); } else bigToast('✅ ' + nums.join(', ') + '번 문제 영역을 적용했어요 (아직 등록 전이라 「OK — 이 시험지 등록」을 누를 때 저장돼요)', true); afterCrop(nums); }); } catch (e) { S('⚠️ ' + e.message); alert(e.message); } }
   };
 }
