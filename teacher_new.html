@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010350">
+<link rel="stylesheet" href="css/style.css?v=202612010420">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010350"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010350"></script>
-<script src="js/printpdf.js?v=202612010350"></script>
-<script src="js/vendor/pdf.min.js?v=202612010350"></script>
-<script src="js/config.js?v=202612010350"></script>
-<script src="js/api.js?v=202612010350"></script>
-<script src="js/common.js?v=202612010350"></script>
-<script src="js/ocr.js?v=202612010350"></script>
-<script src="js/bankcore.js?v=202612010350"></script>
-<script src="js/pdfui.js?v=202612010350"></script>
-<script src="js/pdfview.js?v=202612010350"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010420"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010420"></script>
+<script src="js/printpdf.js?v=202612010420"></script>
+<script src="js/vendor/pdf.min.js?v=202612010420"></script>
+<script src="js/config.js?v=202612010420"></script>
+<script src="js/api.js?v=202612010420"></script>
+<script src="js/common.js?v=202612010420"></script>
+<script src="js/ocr.js?v=202612010420"></script>
+<script src="js/bankcore.js?v=202612010420"></script>
+<script src="js/pdfui.js?v=202612010420"></script>
+<script src="js/pdfview.js?v=202612010420"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1324,8 +1324,8 @@ async function openCropEditor(x, startNum, onDone) {
   const qs = sc.questions.slice().sort((a, b) => a.num - b.num); if (!qs.length) return;
   let touchedNew = 0;
   const SCALE = 1.4, wr = {};      // wr[번호] = { rect, extra:[{page,rect}] } — 고친 문항만 복사본을 만든다
-  const get = q => wr[q.num] || { rect: q.rect, extra: q.extra || [] };
-  const edit = q => wr[q.num] || (wr[q.num] = { rect: q.rect.slice(), extra: (q.extra || []).map(e => ({ page: e.page, rect: e.rect.slice() })) });
+  const get = q => wr[q.num] || { rect: q.rect, extra: q.extra || [], page: q.page };
+  const edit = q => wr[q.num] || (wr[q.num] = { page: q.page, rect: q.rect.slice(), extra: (q.extra || []).map(e => ({ page: e.page, rect: e.rect.slice() })) });
   if (startNum && !qs.some(q => q.num === startNum) && confirm(startNum + '번 문항의 위치를 이 PDF에서 찾지 못했어요.\n\n[확인] 직접 영역을 그려서 이 문항을 추가해요 (바로 열려요)\n[취소] 다른 방법: 번호 찾기를 다시 해 봐요')) {
     // 인식 못 한 문항: 앞 문항 바로 아래에 기본 네모를 만들어 두고, 선생님이 끌어서 맞춘다
     try {
@@ -1346,7 +1346,7 @@ async function openCropEditor(x, startNum, onDone) {
   let cur = qs.find(q => q.num === startNum) || qs[0], view = cur.page, drawing = false;
   const nPages = info.doc.numPages;
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:#fff; display:flex; flex-direction:column;';
-  ov.innerHTML = '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid #cbd5e1; background:#F1F5F9;"><b>✂ 문항 영역 조정</b><button type="button" class="btn outline cr-prev" style="padding:4px 12px;">◀ 이전 문항</button><b class="cr-n" style="min-width:56px; text-align:center;"></b><button type="button" class="btn outline cr-next" style="padding:4px 12px;">다음 문항 ▶</button><span style="border-left:1px solid #94A3B8; height:24px;"></span><button type="button" class="btn outline cr-pp" style="padding:4px 10px;">◀ 앞 쪽</button><b class="cr-pg" style="min-width:52px; text-align:center;"></b><button type="button" class="btn outline cr-pn" style="padding:4px 10px;">다음 쪽 ▶</button><button type="button" class="btn outline cr-add" style="padding:4px 12px; border-color:#EA580C; color:#C2410C;">＋ 이어지는 부분 추가</button><span class="cr-msg hint" style="margin:0;"></span><button type="button" class="btn primary cr-ok" style="padding:6px 18px;">적용</button><button type="button" class="btn outline cr-close" style="padding:6px 16px;">닫기</button></div><div class="hint cr-help" style="margin:0; padding:5px 12px; background:#FFFBEB; border-bottom:1px solid #FDE68A;"></div><div class="cr-body" style="flex:1; overflow:auto; background:#E2E8F0; padding:10px;"><div class="cr-wrap" style="position:relative; margin:0 auto; width:fit-content;"><canvas class="cr-cv" style="display:block; background:#fff;"></canvas><div class="cr-layer" style="position:absolute; left:0; top:0; right:0; bottom:0;"></div></div></div>';
+  ov.innerHTML = '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid #cbd5e1; background:#F1F5F9;"><b>✂ 문항 영역 조정</b><button type="button" class="btn outline cr-prev" style="padding:4px 12px;">◀ 이전 문항</button><b class="cr-n" style="min-width:56px; text-align:center;"></b><button type="button" class="btn outline cr-next" style="padding:4px 12px;">다음 문항 ▶</button><span style="border-left:1px solid #94A3B8; height:24px;"></span><button type="button" class="btn outline cr-pp" style="padding:4px 10px;">◀ 앞 쪽</button><b class="cr-pg" style="min-width:52px; text-align:center;"></b><button type="button" class="btn outline cr-pn" style="padding:4px 10px;">다음 쪽 ▶</button><button type="button" class="btn outline cr-redraw" style="padding:4px 12px; border-color:#C1392B; color:#C1392B;" title="잘못 잡힌 빨간 네모를 지우고, 문제 위치에 직접 새로 그려요">🖍 빨간 네모 새로 그리기</button><button type="button" class="btn outline cr-add" style="padding:4px 12px; border-color:#EA580C; color:#C2410C;">＋ 이어지는 부분 추가</button><span class="cr-msg hint" style="margin:0;"></span><button type="button" class="btn primary cr-ok" style="padding:6px 18px;">적용</button><button type="button" class="btn outline cr-close" style="padding:6px 16px;">닫기</button></div><div class="hint cr-help" style="margin:0; padding:5px 12px; background:#FFFBEB; border-bottom:1px solid #FDE68A;"></div><div class="cr-body" style="flex:1; overflow:auto; background:#E2E8F0; padding:10px;"><div class="cr-wrap" style="position:relative; margin:0 auto; width:fit-content;"><canvas class="cr-cv" style="display:block; background:#fff;"></canvas><div class="cr-layer" style="position:absolute; left:0; top:0; right:0; bottom:0;"></div></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const cv = ov.querySelector('.cr-cv'), layer = ov.querySelector('.cr-layer'), msg = ov.querySelector('.cr-msg'), body = ov.querySelector('.cr-body'), help = ov.querySelector('.cr-help'), addb = ov.querySelector('.cr-add');
   let drawnPage = 0, pageH = 0, pageW = 0;
@@ -1381,20 +1381,20 @@ async function openCropEditor(x, startNum, onDone) {
   const paint = async () => {
     await drawPage(view);
     ov.querySelector('.cr-n').textContent = cur.num + '번'; ov.querySelector('.cr-pg').textContent = view + ' / ' + nPages + '쪽';
-    addb.style.background = drawing ? '#FFEDD5' : ''; layer.style.cursor = drawing ? 'crosshair' : '';
-    help.textContent = drawing ? '✏️ 지금은 「이어지는 부분」을 그리는 중이에요. 문항이 이어지는 쪽을 열어 두고, 그 부분을 마우스로 끌어서 네모를 그리세요. (다 그리면 자동으로 끝나요)' : '빨간 칸이 ' + cur.num + '번 문항 본문, 주황 칸은 ' + cur.num + '번에 이어 붙인 부분이에요. 굵은 가장자리 선을 끌어 맞추세요. 문항이 다른 단·다른 쪽으로 이어지면 「＋ 이어지는 부분 추가」를 누르고 이어지는 곳을 그리세요. 점선 칸은 다른 문항이에요(눌러서 고를 수 있어요).';
+    addb.style.background = drawing === 'extra' ? '#FFEDD5' : ''; ov.querySelector('.cr-redraw').style.background = drawing === 'main' ? '#FEE2E2' : ''; layer.style.cursor = drawing ? 'crosshair' : '';
+    help.textContent = drawing === 'main' ? '🖍 지금은 「빨간 네모」를 새로 그리는 중이에요. 이 문항이 있는 쪽을 열어 두고, 문제 전체를 마우스로 끌어서 네모를 그리세요. (기존 빨간 네모는 지워지고 새로 그린 것으로 바뀌어요)' : drawing ? '✏️ 지금은 「이어지는 부분」을 그리는 중이에요. 문항이 이어지는 쪽을 열어 두고, 그 부분을 마우스로 끌어서 네모를 그리세요. (다 그리면 자동으로 끝나요)' : '빨간 칸이 ' + cur.num + '번 문항 본문, 주황 칸은 ' + cur.num + '번에 이어 붙인 부분이에요. 굵은 가장자리 선을 끌어 맞추세요. 문항이 다른 단·다른 쪽으로 이어지면 「＋ 이어지는 부분 추가」를 누르고 이어지는 곳을 그리세요. 점선 칸은 다른 문항이에요(눌러서 고를 수 있어요).';
     layer.innerHTML = '';
     qs.forEach(q => {
       if (q === cur) return;
-      const g = get(q); [{ page: q.page, rect: g.rect, main: 1 }].concat(g.extra).forEach(sg => {
+      const g = get(q); [{ page: g.page, rect: g.rect, main: 1 }].concat(g.extra).forEach(sg => {
         if (sg.page !== view) return;
         const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; border:1px dashed #64748B; cursor:pointer;'; px(d, sg.rect);
         d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:#475569; background:#fff9;">' + q.num + '번' + (sg.main ? '' : ' (이어짐)') + '</span>';
-        d.addEventListener('click', () => { if (drawing) return; cur = q; view = q.page; paint(); }); layer.appendChild(d);
+        d.addEventListener('click', () => { if (drawing) return; cur = q; view = get(q).page; paint(); }); layer.appendChild(d);
       });
     });
     const g = get(cur);
-    if (cur.page === view) { const d = box(g.rect, '#C1392B', 'rgba(193,57,43,.07)', cur.num + '번', 5); handles(d, () => get(cur).rect, nr => { edit(cur).rect = nr; }, '#C1392B'); layer.appendChild(d); }
+    if (g.page === view) { const d = box(g.rect, '#C1392B', 'rgba(193,57,43,.07)', cur.num + '번', 5); handles(d, () => get(cur).rect, nr => { edit(cur).rect = nr; }, '#C1392B'); layer.appendChild(d); }
     g.extra.forEach((ex, i) => {
       if (ex.page !== view) return;
       const d = box(ex.rect, '#EA580C', 'rgba(234,88,12,.08)', cur.num + '번 이어짐', 6); handles(d, () => get(cur).extra[i].rect, nr => { edit(cur).extra[i].rect = nr; }, '#EA580C');
@@ -1409,24 +1409,25 @@ async function openCropEditor(x, startNum, onDone) {
         const mv = e2 => { const x1 = e2.clientX - lr.left, y1 = e2.clientY - lr.top; d.style.left = Math.min(x0, x1) + 'px'; d.style.top = Math.min(y0, y1) + 'px'; d.style.width = Math.abs(x1 - x0) + 'px'; d.style.height = Math.abs(y1 - y0) + 'px'; };
         const up = e2 => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up);
           const x1 = e2.clientX - lr.left, y1 = e2.clientY - lr.top, r = [Math.max(0, Math.min(x0, x1) / SCALE), Math.max(0, Math.min(y0, y1) / SCALE), Math.min(pageW, Math.max(x0, x1) / SCALE), Math.min(pageH, Math.max(y0, y1) / SCALE)];
-          drawing = false; if (r[2] - r[0] < 20 || r[3] - r[1] < 12) { paint(); return; }
-          edit(cur).extra.push({ page: view, rect: r }); touched(); paint(); };
+          const mode = drawing; drawing = false; if (r[2] - r[0] < 20 || r[3] - r[1] < 12) { paint(); return; }
+          if (mode === 'main') { const e0 = edit(cur); e0.rect = r; e0.page = view; e0.extra = []; } else edit(cur).extra.push({ page: view, rect: r }); touched(); paint(); };
         window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
       });
     }
-    const r = (cur.page === view ? g.rect : (g.extra.find(e => e.page === view) || { rect: [0, 0, 0, 0] }).rect); body.scrollTop = Math.max(0, r[1] * SCALE - 80);
+    const r = (g.page === view ? g.rect : (g.extra.find(e => e.page === view) || { rect: [0, 0, 0, 0] }).rect); body.scrollTop = Math.max(0, r[1] * SCALE - 80);
   };
-  const go = d => { const i = qs.indexOf(cur) + d; if (i >= 0 && i < qs.length) { cur = qs[i]; view = cur.page; drawing = false; paint(); } };
+  const go = d => { const i = qs.indexOf(cur) + d; if (i >= 0 && i < qs.length) { cur = qs[i]; view = get(cur).page; drawing = false; paint(); } };
   ov.querySelector('.cr-prev').addEventListener('click', () => go(-1)); ov.querySelector('.cr-next').addEventListener('click', () => go(1));
   ov.querySelector('.cr-pp').addEventListener('click', () => { if (view > 1) { view--; paint(); } }); ov.querySelector('.cr-pn').addEventListener('click', () => { if (view < nPages) { view++; paint(); } });
-  addb.addEventListener('click', () => { drawing = !drawing; paint(); });
+  addb.addEventListener('click', () => { drawing = drawing === 'extra' ? false : 'extra'; paint(); });
+  ov.querySelector('.cr-redraw').addEventListener('click', () => { drawing = drawing === 'main' ? false : 'main'; paint(); });
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
   ov.querySelector('.cr-close').addEventListener('click', () => { if (!Object.keys(wr).length || confirm('조정한 내용을 버리고 닫을까요?')) close(); });
   ov.querySelector('.cr-ok').addEventListener('click', async () => {
     const nums = Object.keys(wr).map(Number); if (!nums.length) { close(); return; }
     const okb = ov.querySelector('.cr-ok'); okb.disabled = true; msg.textContent = '문항 그림을 새로 만드는 중...';
     try {
-      nums.forEach(n => { const q = sc.questions.find(z => z.num === n); q.rect = wr[n].rect.slice(); if (wr[n].extra.length) q.extra = wr[n].extra.map(e => ({ page: e.page, rect: e.rect.slice() })); else delete q.extra; });
+      nums.forEach(n => { const q = sc.questions.find(z => z.num === n); q.rect = wr[n].rect.slice(); q.page = wr[n].page; if (wr[n].extra.length) q.extra = wr[n].extra.map(e => ({ page: e.page, rect: e.rect.slice() })); else delete q.extra; });
       w.eval('rcClear()'); const rb = w.eval('rcBankQ');
       for (const n of nums) { const q = sc.questions.find(z => z.num === n); x.qthumb[n] = w.eval('thumbOf')(await rb(q)); }
       close(); if (onDone) onDone(nums);
@@ -1755,6 +1756,7 @@ function showAutoReview(R) {
       let q = x.qinfo || [];
       const noBank = !q.length && x.answers && x.answers.length;       // 문제은행에 이 시험지 문항이 없으면 번호만이라도 보이게 한다
       if (noBank) q = x.answers.map((a, i) => ({ n: i + 1, unit: '', grade: '', sub: '' }));
+      else if (x.answers && x.answers.length) { const have = new Set(q.map(o => o.n)); q = q.slice(); for (let n = 1; n <= x.answers.length; n++) if (!have.has(n)) q.push({ n: n, unit: '', grade: '', sub: '' }); q.sort((a, b) => a.n - b.n); }
       const autoLk = (() => { try { return BankCore.linkHeads(q.filter(o => o.text).map(o => ({ num: o.n, text: o.text }))); } catch (e) { return {}; } })();
       const g0 = (q[0] && q[0].grade) || '';
       body.className = 'rv-ubody'; body.innerHTML = '<div class="hint" style="margin:0 0 6px; font-weight:700; color:#0F766E;">' + (x.pending ? '💾 단원·소단원은 고르면 바로 적용되고, 맨 아래 「OK — 이 시험지 등록」을 누를 때 시험지와 함께 저장돼요.' : '💾 단원·소단원은 고르는 즉시 자동 저장돼요 (저장 버튼을 누를 필요 없어요). 번호 옆에 ✅ 저장됨이 보이면 끝난 거예요.') + '</div><div class="qunit-row" style="flex-wrap:wrap;"><b>전체</b><select class="rv-allu" style="width:auto; max-width:100%;">' + unitSelectOptions(g0, '', '') + '</select><span class="sub-wrap"><select class="rv-alls" style="width:auto; max-width:100%;"></select></span><button type="button" class="btn outline rv-allbtn" style="padding:4px 10px;">이 시험지 전체에 적용</button><span class="hint rv-umsg" style="margin:0; position:sticky; top:0; background:#fff; font-weight:700;"></span></div>' +
@@ -1952,9 +1954,9 @@ async function applyUnitHint() {
 }
 // ── 문항 번호별 단원 선택 칸 ──
 function qNums() {
-  const n = scanned && scanned.questions && scanned.questions.length ? scanned.questions.map(q => q.num).sort((a, b) => a - b)
-    : Array.from({ length: parseInt($('question-count').value, 10) || 0 }, (_, i) => i + 1);
-  return n;
+  const cnt = parseInt($('question-count').value, 10) || 0, set = new Set(Array.from({ length: cnt }, (_, i) => i + 1));      // 못 찾은 문항도 번호는 남겨서 단원을 고를 수 있게 한다
+  if (scanned && scanned.questions) scanned.questions.forEach(q => { if (q.num >= 1) set.add(q.num); });
+  return Array.from(set).sort((a, b) => a - b);
 }
 async function renderQUnits() {
   await ensureToc();
