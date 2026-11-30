@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010840">
+<link rel="stylesheet" href="css/style.css?v=202612010910">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010840"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010840"></script>
-<script src="js/printpdf.js?v=202612010840"></script>
-<script src="js/vendor/pdf.min.js?v=202612010840"></script>
-<script src="js/config.js?v=202612010840"></script>
-<script src="js/api.js?v=202612010840"></script>
-<script src="js/common.js?v=202612010840"></script>
-<script src="js/ocr.js?v=202612010840"></script>
-<script src="js/bankcore.js?v=202612010840"></script>
-<script src="js/pdfui.js?v=202612010840"></script>
-<script src="js/pdfview.js?v=202612010840"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010910"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010910"></script>
+<script src="js/printpdf.js?v=202612010910"></script>
+<script src="js/vendor/pdf.min.js?v=202612010910"></script>
+<script src="js/config.js?v=202612010910"></script>
+<script src="js/api.js?v=202612010910"></script>
+<script src="js/common.js?v=202612010910"></script>
+<script src="js/ocr.js?v=202612010910"></script>
+<script src="js/bankcore.js?v=202612010910"></script>
+<script src="js/pdfui.js?v=202612010910"></script>
+<script src="js/pdfview.js?v=202612010910"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -2232,6 +2232,12 @@ async function paintReplaceDiff() {
   $('boxes').parentNode.insertBefore(box, $('boxes'));
   $('rep-keep').addEventListener('click', () => { diffs.forEach(x => { if (x.o === '-') setSubjective(x.inp, true, x.inp.closest('.abox')); else { setSubjective(x.inp, false, x.inp.closest('.abox')); x.inp.value = x.o; x.inp.classList.add('filled'); } }); updateSubNote(); paintReplaceDiff(); });
 }
+// 정답표에서 읽은 글자가 1~5번 선택지가 아니거나(0·6~9, 너무 긴 숫자) 이상하면 비워서 「못 읽은 문항」으로 보낸다 (이상한 정답이 그대로 저장되는 것을 막는다)
+function cleanAnsText(txt) {
+  const raw = String(txt == null ? '' : txt).trim(), t = raw.replace(/[①-⑨]/g, c => String(c.charCodeAt(0) - 0x2460 + 1)).replace(/[^0-9\-\/]/g, '');
+  if (!t || t === '-') return raw;
+  return /^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t) ? raw : '';
+}
 async function buildBoxes() {
   const count = parseInt($('question-count').value, 10) || 0;
   $('cur-total').textContent = '/ 총 ' + count + '문항';
@@ -2241,7 +2247,7 @@ async function buildBoxes() {
     const a = scanned && scanned.answers[n];
     const cell = document.createElement('div');
     cell.className = 'abox';
-    cell.innerHTML = '<span>' + n + '</span><input type="text" class="ans-input" inputmode="numeric" data-n="' + n + '" value="' + (a && a.text ? a.text : '') + '"><div class="abox-btns"><button type="button" class="sub-tog" title="주관식(자동 채점 제외)">주</button><button type="button" class="multi-tog" title="복수정답: 정답이 2개 이상일 때(예: 3번과 5번 모두)">복</button><button type="button" class="essay-tog" title="서술형: 서술형 문항으로 표시 (주관식으로 바뀌고, 「서술형 1번」처럼 부르게 돼요)">서</button></div>';
+    cell.innerHTML = '<span>' + n + '</span><input type="text" class="ans-input" inputmode="numeric" data-n="' + n + '" value="' + (a && a.text ? cleanAnsText(a.text) : '') + '"><div class="abox-btns"><button type="button" class="sub-tog" title="주관식(자동 채점 제외)">주</button><button type="button" class="multi-tog" title="복수정답: 정답이 2개 이상일 때(예: 3번과 5번 모두)">복</button><button type="button" class="essay-tog" title="서술형: 서술형 문항으로 표시 (주관식으로 바뀌고, 「서술형 1번」처럼 부르게 돼요)">서</button></div>';
     wrap.appendChild(cell);
   }
   answerInputs = attachAnswerAdvance(wrap);
