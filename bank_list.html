@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>문제은행 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010600">
+<link rel="stylesheet" href="css/style.css?v=202612010620">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -85,11 +85,11 @@
   <div id="pager" class="sort-bar" style="justify-content:center;"></div>
 </template>
 
-<script src="js/config.js?v=202612010600"></script>
-<script src="js/api.js?v=202612010600"></script>
-<script src="js/common.js?v=202612010600"></script>
-<script src="js/bankcore.js?v=202612010600"></script>
-<script src="js/pdfui.js?v=202612010600"></script>
+<script src="js/config.js?v=202612010620"></script>
+<script src="js/api.js?v=202612010620"></script>
+<script src="js/common.js?v=202612010620"></script>
+<script src="js/bankcore.js?v=202612010620"></script>
+<script src="js/pdfui.js?v=202612010620"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -104,6 +104,7 @@ async function load() {
   try {
     const res = await callApi('listQuestions', { password: getTeacherPassword() });
     if (!res.ok) { $('total-text').textContent = res.error; return; }
+    res.questions.forEach(q => { const t = String(q.source || ''); if (/\[일반\]/.test(t)) { if (q.kind === '기출') { q.kind = '일반'; q.school = ''; q.year = ''; } } else if (/\[기출\]/.test(t) && q.kind !== '교재') q.kind = '기출'; });      // 시험지 이름 앞 [일반]·[기출] 표시가 문제 종류를 정한다
     all = res.questions.slice().reverse();
     try { await ensureToc(); } catch (e) {}
     render(); showFixUnits();
