@@ -779,7 +779,7 @@
       if (onProgress) onProgress(p, n);
     }
 
-    if (/[?&]ed=1/.test((root.location && root.location.search) || '')) root.__ocrDeadline = Date.now() + 40000;
+    { const q = (root.location && root.location.search) || ''; if (/[?&]ed=1/.test(q) && !/[?&]full=1/.test(q)) root.__ocrDeadline = Date.now() + 100000; }
     if (pages.some(pd => pd.ocr)) { try { await ocrFillNumbers(doc, pages); } catch (e) { if (root.console) console.warn('OCR 번호 보충 실패', e); } }
 
     // 1) 문항 번호 글자 크기 = "서로 다른 번호가 가장 많이 나오는 크기 중 가장 큰 것"

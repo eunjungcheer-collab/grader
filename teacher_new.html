@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611302105">
+<link rel="stylesheet" href="css/style.css?v=202611302140">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,17 +162,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202611302105"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202611302105"></script>
-<script src="js/printpdf.js?v=202611302105"></script>
-<script src="js/vendor/pdf.min.js?v=202611302105"></script>
-<script src="js/config.js?v=202611302105"></script>
-<script src="js/api.js?v=202611302105"></script>
-<script src="js/common.js?v=202611302105"></script>
-<script src="js/ocr.js?v=202611302105"></script>
-<script src="js/bankcore.js?v=202611302105"></script>
-<script src="js/pdfui.js?v=202611302105"></script>
-<script src="js/pdfview.js?v=202611302105"></script>
+<script src="js/vendor/qrcode.min.js?v=202611302140"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202611302140"></script>
+<script src="js/printpdf.js?v=202611302140"></script>
+<script src="js/vendor/pdf.min.js?v=202611302140"></script>
+<script src="js/config.js?v=202611302140"></script>
+<script src="js/api.js?v=202611302140"></script>
+<script src="js/common.js?v=202611302140"></script>
+<script src="js/ocr.js?v=202611302140"></script>
+<script src="js/bankcore.js?v=202611302140"></script>
+<script src="js/pdfui.js?v=202611302140"></script>
+<script src="js/pdfview.js?v=202611302140"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1223,7 +1223,7 @@ async function editorCtxRun(x, say) {
   const pair = await ensurePair(x, say); if (!pair) throw new Error('원본 PDF를 다시 찾지 못했어요.');
   await ocrPreload(x.id);      // 다른 컴퓨터에서 이미 글자를 읽어 서버에 올려 둔 게 있으면 받아 와서 다시 읽지 않는다
   const fr = await new Promise((resolve, reject) => {
-    const f = document.createElement('iframe'); f.src = 'teacher_new.html?child=1&peek=1&ed=1';
+    const f = document.createElement('iframe'); f.src = 'teacher_new.html?child=1&peek=1&ed=1' + (x.edFull ? '&full=1' : '');
     f.style.cssText = 'position:fixed; left:0; top:0; width:1300px; height:900px; border:0; opacity:0; pointer-events:none; z-index:-1;';
     let stage = '', lastErr = '', sec = 0, lastChange = Date.now();
     const poll = setInterval(() => { sec += 2; try { const d = f.contentDocument, m = d && d.getElementById('spinner-msg'); if (m && m.textContent && m.textContent !== stage) { stage = m.textContent; lastChange = Date.now(); } } catch (e) {} if (say) say('⏳ 원본 PDF 읽는 중 — ' + (stage || '창 여는 중') + ' (' + sec + '초)' + (/PDF 분석/.test(stage) ? ' · 사진 PDF라 처음 한 번만 오래 걸리고, 다음부터는 바로 열려요' : '')); }, 2000);
@@ -1238,7 +1238,7 @@ async function editorCtxRun(x, say) {
   });
   try { ocrUpload(x.id, pdfFp(fr.contentWindow.eval('pdfInfo.doc'))); } catch (e) {}      // 방금 읽은 결과를 서버에 올려 둔다
   if (!x.qthumb) x.qthumb = {};
-  c = { fr: fr, qthumb: x.qthumb, examId: x.id };
+  c = { fr: fr, qthumb: x.qthumb, examId: x.id, exam: x };
   if (!x.pending) await regSync(x.id);
   try { const sc = fr.contentWindow.eval('scanned'), sv = regLoad('q', x.id); Object.keys(sv).forEach(n => { const q = sc.questions.find(z => z.num === +n); if (q && sv[n].rect) { q.rect = sv[n].rect.slice(); if (sv[n].extra && sv[n].extra.length) q.extra = sv[n].extra.map(e => ({ page: e.page, rect: e.rect.slice() })); else delete q.extra; } });
     const sa = regLoad('a', x.id); sc.explanations = sc.explanations || {}; Object.keys(sa).forEach(n => { if (sa[n] && sa[n].length) sc.explanations[n] = { segments: sa[n].map(s => ({ page: s.page, rect: s.rect.slice() })), numRect: null, manual: true }; }); } catch (e) {}
@@ -1324,6 +1324,11 @@ async function openCropEditor(x, startNum, onDone) {
   const SCALE = 1.4, wr = {};      // wr[번호] = { rect, extra:[{page,rect}] } — 고친 문항만 복사본을 만든다
   const get = q => wr[q.num] || { rect: q.rect, extra: q.extra || [] };
   const edit = q => wr[q.num] || (wr[q.num] = { rect: q.rect.slice(), extra: (q.extra || []).map(e => ({ page: e.page, rect: e.rect.slice() })) });
+  if (startNum && !qs.some(q => q.num === startNum)) {
+    alert(startNum + '번 문항의 위치를 이 PDF에서 자동으로 찾지 못했어요.\n\n영역 조정을 빨리 열려고 번호 찾기를 일부만 했어요. 이 창을 닫고 「영역 조정」을 다시 누르면, 이번에는 시간이 더 걸려도 끝까지 찾아서 열어요.');
+    try { const ex = x.exam; if (ex) { EDCTX.delete(ex); ex.edFull = true; } if (x.fr) x.fr.remove(); } catch (e) {}
+    return;
+  }
   let cur = qs.find(q => q.num === startNum) || qs[0], view = cur.page, drawing = false;
   const nPages = info.doc.numPages;
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:#fff; display:flex; flex-direction:column;';
