@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010125">
+<link rel="stylesheet" href="css/style.css?v=202612010150">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -73,6 +73,7 @@
             <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
               <div style="width:110px;"><label>문항 수</label><input type="number" id="question-count" min="1" max="200" style="margin:0;"></div>
               <button type="button" id="regen-btn" class="btn ghost" style="padding:10px 12px;">칸 다시 만들기</button>
+              <div style="min-width:150px;"><label>없는 문항 지우기 <span class="hint" style="font-weight:400;">(번호, 예: 29,30 또는 29-30)</span></label><div style="display:flex;gap:6px;"><input type="text" id="del-q" placeholder="29,30" style="margin:0;width:110px;"><button type="button" id="del-q-btn" class="btn outline" style="padding:8px 12px;border-color:#B91C1C;color:#B91C1C;">🗑 지우기</button></div></div>
             </div>
             <div class="entry-panel" id="entry-panel">
               <div class="entry-head">지금 입력할 문항: <b id="cur-n">1</b>번 <span class="muted" id="cur-total"></span></div>
@@ -162,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612010125"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010125"></script>
-<script src="js/printpdf.js?v=202612010125"></script>
-<script src="js/vendor/pdf.min.js?v=202612010125"></script>
-<script src="js/config.js?v=202612010125"></script>
-<script src="js/api.js?v=202612010125"></script>
-<script src="js/common.js?v=202612010125"></script>
-<script src="js/ocr.js?v=202612010125"></script>
-<script src="js/bankcore.js?v=202612010125"></script>
-<script src="js/pdfui.js?v=202612010125"></script>
-<script src="js/pdfview.js?v=202612010125"></script>
+<script src="js/vendor/qrcode.min.js?v=202612010150"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612010150"></script>
+<script src="js/printpdf.js?v=202612010150"></script>
+<script src="js/vendor/pdf.min.js?v=202612010150"></script>
+<script src="js/config.js?v=202612010150"></script>
+<script src="js/api.js?v=202612010150"></script>
+<script src="js/common.js?v=202612010150"></script>
+<script src="js/ocr.js?v=202612010150"></script>
+<script src="js/bankcore.js?v=202612010150"></script>
+<script src="js/pdfui.js?v=202612010150"></script>
+<script src="js/pdfview.js?v=202612010150"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -2246,6 +2247,41 @@ async function buildBoxes() {
   }
 }
 $('regen-btn').addEventListener('click', buildBoxes);
+// 문항을 잘못 잡았을 때(없는 문항 29·30번 등) 그 문항을 지운다. 뒤 번호는 한 칸씩 당겨지고, 정답·주관식·복수정답·서술형 표시와 단원 선택도 같이 당겨진다
+function parseNumList(str, max) {
+  const out = new Set();
+  String(str || '').split(/[\s,，、]+/).filter(Boolean).forEach(t => { const m = t.match(/^(\d+)\s*[-~]\s*(\d+)$/); if (m) { for (let i = +m[1]; i <= Math.min(+m[2], max); i++) out.add(i); } else if (/^\d+$/.test(t) && +t >= 1 && +t <= max) out.add(+t); });
+  return Array.from(out).sort((a, b) => a - b);
+}
+async function removeQuestions(list) {
+  const total = parseInt($('question-count').value, 10) || 0;
+  if (!list.length) { alert('지울 문항 번호를 쓰세요. 예: 29,30'); return; }
+  if (list.length >= total) { alert('모든 문항을 지울 수는 없어요.'); return; }
+  if (!confirm(list.join('·') + '번 문항을 지울까요?\n\n· 뒤에 있는 문항 번호는 한 칸씩 앞으로 당겨져요.\n· 지운 문항은 문제은행에도 올라가지 않아요.')) return;
+  // 지금 칸에 적힌 것(정답·주관식·복수정답·서술형)을 번호별로 적어 둔다
+  const snap = {}; document.querySelectorAll('#boxes .ans-input').forEach(inp => { snap[+inp.dataset.n] = { v: inp.value, sub: inp.disabled, multi: inp.dataset.multi === '1', essay: inp.dataset.essay === '1' }; });
+  const del = new Set(list), newNo = n => n - list.filter(d => d < n).length;
+  if (scanned) {
+    scanned.questions = (scanned.questions || []).filter(q => !del.has(q.num)); scanned.questions.forEach(q => { q.num = newNo(q.num); });
+    const remap = obj => { const o = {}; Object.keys(obj || {}).forEach(k => { if (!del.has(+k)) o[newNo(+k)] = obj[k]; }); return o; };
+    scanned.answers = remap(scanned.answers); if (scanned.explanations) scanned.explanations = remap(scanned.explanations);
+    scanned.questionCount = total - list.length;
+  }
+  // 단원·소단원 선택 칸도 같은 만큼 당긴다 (renderQUnits 가 번호로 기억하므로 번호표를 먼저 고친다)
+  document.querySelectorAll('.qunit-sel, .qsub-sel').forEach(sel => { const n = +sel.dataset.n; sel.dataset.n = del.has(n) ? '-1' : String(newNo(n)); });
+  $('question-count').value = total - list.length;
+  await buildBoxes();
+  Object.keys(snap).forEach(k => { const o = +k; if (del.has(o)) return; const inp = document.querySelector('#boxes .ans-input[data-n="' + newNo(o) + '"]'); if (!inp) return; const cell = inp.closest('.abox'), st0 = snap[k];
+    if (st0.multi) setMulti(inp, true, cell); if (st0.sub) setSubjective(inp, true, cell); else inp.value = st0.v;
+    if (st0.essay) { inp.dataset.essay = '1'; const b = cell.querySelector('.essay-tog'); if (b) b.classList.add('on'); }
+    inp.classList.toggle('filled', !!inp.value); });
+  try { if (typeof rcClear === 'function') rcClear(); } catch (e) {}
+  try { await renderQUnits(); } catch (e) {}
+  try { updateSubNote(); } catch (e) {}
+  $('del-q').value = '';
+}
+$('del-q-btn').addEventListener('click', () => removeQuestions(parseNumList($('del-q').value, parseInt($('question-count').value, 10) || 0)));
+$('del-q').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('del-q-btn').click(); } });
 $('cov-open').addEventListener('click', () => { const w = 920, h = Math.min(screen.availHeight, 780), l = Math.max(0, (screen.availLeft || 0) + screen.availWidth - w - 8); window.open('exam_cov.html', 'examcov', 'popup=yes,width=' + w + ',height=' + h + ',left=' + l + ',top=' + (screen.availTop || 0)); });
 
 // 맨 뒤에 연속으로 이어지는 주관식은 「서술형 1번, 2번…」으로 부른다 (시험지에 적힌 이름과 같게). 중간에 섞인 주관식은 그냥 번호
