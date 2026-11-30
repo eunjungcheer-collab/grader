@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>기출 현황 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010540">
+<link rel="stylesheet" href="css/style.css?v=202612010600">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <style>body{padding:10px 12px;max-width:none;} #cov-card{overflow-x:auto;} .gb{padding:6px 12px;font-size:13px;}</style>
 </head>
@@ -17,10 +17,10 @@
 </div>
 <div id="cov-card" class="card" style="padding:12px 14px;">학교 이름을 입력하세요.</div>
 <div class="hint" id="cov-msg" style="margin-top:6px;"></div>
-<script src="js/config.js?v=202612010540"></script>
-<script src="js/api.js?v=202612010540"></script>
-<script src="js/common.js?v=202612010540"></script>
-<script src="js/pdfui.js?v=202612010540"></script>
+<script src="js/config.js?v=202612010600"></script>
+<script src="js/api.js?v=202612010600"></script>
+<script src="js/common.js?v=202612010600"></script>
+<script src="js/pdfui.js?v=202612010600"></script>
 <script>
 requireLogin();
 let exams = [];
@@ -86,7 +86,7 @@ function drawOverview() {
   const box = document.getElementById('cov-card'); box.style.display = '';
   const by = {}, noSchool = [], unread = [];
   let mockN = 0;
-  exams.forEach(ex => { if (/모의고사|예상/.test(String(ex.title || ''))) { mockN++; return; } const sc = schoolOf(ex); if (!sc) { noSchool.push(ex); return; } const info = parseExamTitle(ex); if (!info.y && !info.kind && !info.sem) { mockN++; return; }      // 연도·학기·중간/기말이 하나도 없으면 기출이 아닌 시험지(학생 개인용 등)로 보고 뺀다
+  exams.forEach(ex => { if (/모의고사|예상|\[일반\]/.test(String(ex.title || ''))) { mockN++; return; } const sc = schoolOf(ex); if (!sc) { noSchool.push(ex); return; } const info = parseExamTitle(ex); if (!info.y && !info.kind && !info.sem) { mockN++; return; }      // 연도·학기·중간/기말이 하나도 없으면 기출이 아닌 시험지(학생 개인용 등)로 보고 뺀다
     const o = by[sc] || (by[sc] = { n: 0, cells: {}, unread: [] }); o.n++;
     if (!info.kind || !info.sem || !info.gr || !info.y) { o.unread.push(String(ex.title || '')); return; }
     const k = info.gr + '|' + info.sem + '|' + info.kind; (o.cells[k] = o.cells[k] || []).push(info.y); });

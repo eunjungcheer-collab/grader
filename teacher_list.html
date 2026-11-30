@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험지 목록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010540">
+<link rel="stylesheet" href="css/style.css?v=202612010600">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -46,11 +46,11 @@
   <div id="list-container" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/config.js?v=202612010540"></script>
-<script src="js/api.js?v=202612010540"></script>
-<script src="js/common.js?v=202612010540"></script>
-<script src="js/bankcore.js?v=202612010540"></script>
-<script src="js/pdfui.js?v=202612010540"></script>
+<script src="js/config.js?v=202612010600"></script>
+<script src="js/api.js?v=202612010600"></script>
+<script src="js/common.js?v=202612010600"></script>
+<script src="js/bankcore.js?v=202612010600"></script>
+<script src="js/pdfui.js?v=202612010600"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -150,7 +150,9 @@ renderHeader();
       unitSel.value = st.unit;
     }
     // 기출문제 = 문제은행 출제·교재 합본이 아니면서, 제목에 「중간/기말」이나 「기출」이 있는 시험지
-    const isPast = ex => !isBank(ex) && !isBook(ex) && (/기출/.test(String(ex.title)) || !!parseExamTitle(ex).kind);
+    const hasSchool = ex => { try { return !!extractSchoolYear(String(ex.title || '')).school; } catch (e) { return false; } };
+    // 학교 이름 없이 「2021 … 중간」만 있는 시험지(최다빈출 문제집 등)는 학교 기출이 아니다
+    const isPast = ex => { const t = String(ex.title || ''); if (/\[일반\]/.test(t)) return false; if (/\[기출\]/.test(t)) return !isBook(ex); return !isBank(ex) && !isBook(ex) && (/기출/.test(t) || (!!parseExamTitle(ex).kind && hasSchool(ex))); };      // 제목 앞 [일반]·[기출] 표시는 선생님이 직접 정한 분류
     function drawFlags() {
       const base = exams.filter(ex => kindOk(ex)), np = base.filter(isPast).length, ns = base.filter(ex => (!st.past || isPast(ex)) && ex.subjectiveCount > 0).length;
       const pb = document.getElementById('past-btn'), sb = document.getElementById('subj-btn');
@@ -230,6 +232,7 @@ renderHeader();
       const rows = [], unread = [];
       exams.forEach(ex => {
         const t = String(ex.title || ''); if (t.replace(/\s+/g, '').toLowerCase().indexOf(q) < 0) return;
+        if (!isPast(ex)) return;      // 일반 문제집·교재는 기출 현황에 넣지 않는다
         const info = parseExamTitle(ex);
         if (!info.kind || !info.sem || !info.gr || !info.y) { unread.push({ t: t, why: [!info.y ? '연도' : '', !info.gr ? '학년' : '', !info.sem ? '학기' : '', !info.kind ? '중간/기말' : ''].filter(Boolean).join('·') }); return; }
         rows.push({ y: info.y, gr: info.gr, sem: info.sem, kind: info.kind });
@@ -260,7 +263,7 @@ renderHeader();
     function drawQuick() {
       const box = document.getElementById('qf-card'), QF = splitQ(), q = QF.text;
       if (!q && !(QF.y || QF.kind || QF.sem || QF.gr)) { box.style.display = 'none'; return; }
-      const pool = exams.filter(ex => (!q || String(ex.title).replace(/\s+/g, '').toLowerCase().indexOf(q) >= 0) && !isBank(ex) && !isBook(ex));
+      const pool = exams.filter(ex => (!q || String(ex.title).replace(/\s+/g, '').toLowerCase().indexOf(q) >= 0) && isPast(ex));      // 기출만 센다 (일반 문제집은 제외)
       const pes = pool.map(parseExamTitle), ys = Array.from(new Set(pes.map(p => p.y).filter(Boolean))).sort((a, b) => b - a);
       const cnt = f => pool.filter((ex, i) => { const p = pes[i]; return (!f.y || p.y === f.y) && (!f.kind || p.kind === f.kind) && (!f.sem || p.sem === f.sem) && (!f.gr || p.gr === f.gr); }).length;
       const cur = { y: QF.y, kind: QF.kind, sem: QF.sem, gr: QF.gr };
