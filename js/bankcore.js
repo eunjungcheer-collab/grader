@@ -186,9 +186,25 @@
     pages.forEach(pd => { if (pd.ocr) pd.items = pd.items.filter(x => !x.__drop); });
   }
   const _ocrMemo = new WeakMap();
+  // 사진 쪽 글자 읽기 결과를 이 브라우저(IndexedDB)에 PDF 지문 + 쪽 번호로 저장해 두었다가, 같은 PDF를 다시 열면(영역 조정 등) 다시 읽지 않고 바로 쓴다
+  const _OCR_VER = 'v1';
+  function _ocrKey(doc, pageNum, W) { let fp = ''; try { fp = (doc.fingerprints && doc.fingerprints[0]) || doc.fingerprint || ''; } catch (e) {} return fp ? [_OCR_VER, fp, pageNum, Math.round(W || 0), root.__ocrW || 1500].join('|') : ''; }
+  function _ocrDb() { return new Promise((res, rej) => { try { const q = indexedDB.open('grader_ocr', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }); }
+  async function _ocrGet(key) { if (!key) return null; try { const db = await _ocrDb(); return await new Promise(res => { const r = db.transaction('p').objectStore('p').get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
+  async function _ocrPut(key, items) { if (!key) return; try { const db = await _ocrDb(); await new Promise(res => { const t = db.transaction('p', 'readwrite'); t.objectStore('p').put(items, key); t.oncomplete = () => res(); t.onerror = () => res(); t.onabort = () => res(); }); } catch (e) {} }
   async function ocrItems(doc, page, vp, pageNum) {
     let m = _ocrMemo.get(doc); if (!m) { m = {}; _ocrMemo.set(doc, m); }
     if (!m[pageNum]) m[pageNum] = (async () => {
+      const ck = _ocrKey(doc, pageNum, vp.width), hit = await _ocrGet(ck);
+      if (hit && hit.length) return hit;
+      const items0 = await ocrItemsRun(doc, page, vp, pageNum);
+      if (items0 && items0.length) _ocrPut(ck, items0);
+      return items0;
+    })();
+    return m[pageNum];
+  }
+  async function ocrItemsRun(doc, page, vp, pageNum) {
+    return await (async () => {
       const sc = Math.min(3, Math.max(1.0, (root.__ocrW || 1500) / vp.width)), v2 = page.getViewport({ scale: sc });
       const cv = document.createElement('canvas'); cv.width = Math.ceil(v2.width); cv.height = Math.ceil(v2.height);
       const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
@@ -242,7 +258,6 @@
       lefts.forEach(l => items.push({ str: '.', x: l / sc, w: 2, size: 6, top: H - 62, bottom: H - 56, base: H - 57, sentinel: 1 }));
       return items;
     })();
-    return m[pageNum];
   }
 
   // 쪽에 그려진 그림(이미지)들의 위치 [x0, top, x1, bottom] (위에서부터 잰 좌표).

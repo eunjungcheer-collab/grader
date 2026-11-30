@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202611301802">
+<link rel="stylesheet" href="css/style.css?v=202611301826">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -162,17 +162,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202611301802"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202611301802"></script>
-<script src="js/printpdf.js?v=202611301802"></script>
-<script src="js/vendor/pdf.min.js?v=202611301802"></script>
-<script src="js/config.js?v=202611301802"></script>
-<script src="js/api.js?v=202611301802"></script>
-<script src="js/common.js?v=202611301802"></script>
-<script src="js/ocr.js?v=202611301802"></script>
-<script src="js/bankcore.js?v=202611301802"></script>
-<script src="js/pdfui.js?v=202611301802"></script>
-<script src="js/pdfview.js?v=202611301802"></script>
+<script src="js/vendor/qrcode.min.js?v=202611301826"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202611301826"></script>
+<script src="js/printpdf.js?v=202611301826"></script>
+<script src="js/vendor/pdf.min.js?v=202611301826"></script>
+<script src="js/config.js?v=202611301826"></script>
+<script src="js/api.js?v=202611301826"></script>
+<script src="js/common.js?v=202611301826"></script>
+<script src="js/ocr.js?v=202611301826"></script>
+<script src="js/bankcore.js?v=202611301826"></script>
+<script src="js/pdfui.js?v=202611301826"></script>
+<script src="js/pdfview.js?v=202611301826"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1192,14 +1192,14 @@ async function editorCtx(x, say) {
   const fr = await new Promise((resolve, reject) => {
     const f = document.createElement('iframe'); f.src = 'teacher_new.html?child=1&peek=1&ed=1';
     f.style.cssText = 'position:fixed; left:0; top:0; width:1300px; height:900px; border:0; opacity:0; pointer-events:none; z-index:-1;';
-    let stage = '', lastErr = '', sec = 0;
-    const poll = setInterval(() => { sec += 2; try { const d = f.contentDocument, m = d && d.getElementById('spinner-msg'); if (m && m.textContent) stage = m.textContent; } catch (e) {} if (say) say('⏳ 원본 PDF 읽는 중 — ' + (stage || '창 여는 중') + ' (' + sec + '초)'); }, 2000);
-    const fin = () => { clearInterval(poll); clearTimeout(tm); window.removeEventListener('message', onMsg); };
+    let stage = '', lastErr = '', sec = 0, lastChange = Date.now();
+    const poll = setInterval(() => { sec += 2; try { const d = f.contentDocument, m = d && d.getElementById('spinner-msg'); if (m && m.textContent && m.textContent !== stage) { stage = m.textContent; lastChange = Date.now(); } } catch (e) {} if (say) say('⏳ 원본 PDF 읽는 중 — ' + (stage || '창 여는 중') + ' (' + sec + '초)' + (/PDF 분석/.test(stage) ? ' · 사진 PDF라 처음 한 번만 오래 걸리고, 다음부터는 바로 열려요' : '')); }, 2000);
+    const fin = () => { clearInterval(poll); clearInterval(tm); window.removeEventListener('message', onMsg); };
     const onMsg = ev => { if (ev.source !== f.contentWindow || !ev.data || ev.data.kind !== 'teacher-new-child') return;
       if (ev.data.type === 'peek') { fin(); resolve(f); }
       else if (ev.data.type === 'stuck' || ev.data.type === 'error') { fin(); f.remove(); reject(new Error(ev.data.reason || ev.data.msg || '읽지 못했어요')); } };
     window.addEventListener('message', onMsg);
-    const tm = setTimeout(() => { fin(); f.remove(); reject(new Error('원본 PDF 읽기가 2분 안에 끝나지 않았어요. 멈춘 단계: ' + (stage || '창이 열리지 않음') + (lastErr ? ' / 오류: ' + lastErr : ''))); }, 120000);
+    const tm = setInterval(() => { if (Date.now() - lastChange > 240000) { fin(); f.remove(); reject(new Error('원본 PDF 읽기가 4분째 그대로예요. 멈춘 단계: ' + (stage || '창이 열리지 않음') + (lastErr ? ' / 오류: ' + lastErr : ''))); } }, 5000);
     f.addEventListener('load', async () => { try { try { f.contentWindow.addEventListener('error', ev => { lastErr = ev.message || ''; }); f.contentWindow.addEventListener('unhandledrejection', ev => { lastErr = String((ev.reason && ev.reason.message) || ev.reason || ''); }); } catch (e) {} await new Promise(r => setTimeout(r, 400)); await f.contentWindow.loadExamFile(pair.file, pair.ans); } catch (e) { fin(); f.remove(); reject(e); } }, { once: true });
     document.body.appendChild(f);
   });
