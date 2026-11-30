@@ -15,10 +15,18 @@
   }
   // 일꾼마다 한 번에 하나씩만 시킨다
   async function run(fn) {
-    const w = await getWorker();
-    const job = w.busy.then(async () => fn(await w.p));
-    w.busy = job.catch(() => {});
-    return job;
+    for (let a = 0; ; a++) {
+      const w = await getWorker();
+      const job = w.busy.then(() => Promise.race([(async () => fn(await w.p))(), new Promise((_, rej) => setTimeout(() => rej(new Error('ocr-timeout')), 60000))]));
+      w.busy = job.catch(() => {});
+      try { return await job; }
+      catch (e) {
+        if (e.message !== 'ocr-timeout' || a >= 1) throw e;
+        // 일꾼이 한 쪽에서 멈춰 버렸다: 그 일꾼을 버리고 새로 만들어서 같은 일을 한 번 더 시킨다 (안 그러면 뒤의 쪽이 전부 영원히 기다린다)
+        try { Promise.resolve(w.p).then(x => x && x.terminate && x.terminate()).catch(() => {}); } catch (e2) {}
+        w.p = mk(); w.busy = Promise.resolve();
+      }
+    }
   }
   // canvas → [{ text, x0, y0, x1, y1, conf }] (캔버스 픽셀 좌표)
   async function words(canvas, psm) {
