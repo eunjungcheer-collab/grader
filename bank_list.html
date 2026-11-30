@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>문제은행 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010740">
+<link rel="stylesheet" href="css/style.css?v=202612010800">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,6 +17,7 @@
   <h1>문제은행</h1>
   <p class="muted"><span id="total-text">불러오는 중...</span> <a href="#" id="reload-bank" style="margin-left:8px;">↻ 새로 불러오기</a></p>
   <div id="fix-units" class="banner" style="display:none; margin:8px 0;"></div>
+  <div id="fix-ans" class="banner" style="display:none; margin:8px 0;"></div>
   <div class="actions">
     <a class="btn primary" href="bank_upload.html">📄 PDF에서 문항 가져오기</a>
     <a class="btn outline" href="bank_compose.html">🧩 시험 조합하기</a>
@@ -85,11 +86,11 @@
   <div id="pager" class="sort-bar" style="justify-content:center;"></div>
 </template>
 
-<script src="js/config.js?v=202612010740"></script>
-<script src="js/api.js?v=202612010740"></script>
-<script src="js/common.js?v=202612010740"></script>
-<script src="js/bankcore.js?v=202612010740"></script>
-<script src="js/pdfui.js?v=202612010740"></script>
+<script src="js/config.js?v=202612010800"></script>
+<script src="js/api.js?v=202612010800"></script>
+<script src="js/common.js?v=202612010800"></script>
+<script src="js/bankcore.js?v=202612010800"></script>
+<script src="js/pdfui.js?v=202612010800"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -107,7 +108,7 @@ async function load() {
     res.questions.forEach(q => { const t = String(q.source || ''); if (/\[일반\]/.test(t)) { if (q.kind === '기출') { q.kind = '일반'; q.school = ''; q.year = ''; } } else if (/\[기출\]/.test(t) && q.kind !== '교재') q.kind = '기출'; });      // 시험지 이름 앞 [일반]·[기출] 표시가 문제 종류를 정한다
     all = res.questions.slice().reverse();
     try { await ensureToc(); } catch (e) {}
-    render(); showFixUnits();
+    render(); showFixUnits(); showFixAns();
   } catch (e) { $('total-text').textContent = '서버에 연결할 수 없어요.'; }
 }
 // 단원 이름이 「2-2-1.물질의 …」처럼 파일 이름 모양으로 들어간 문항을 찾아, 맨 앞 숫자(대단원)의 단원으로 바로잡는다
@@ -122,6 +123,23 @@ function fixUnitTargets() {
   });
   return out;
 }
+// 정답이 1~5가 아닌 이상한 숫자(서술형 답이 숫자로 읽힌 것)로 저장된 문항을 찾아 한꺼번에 서술형(-)으로 바꾼다
+function badAnsTargets() { return all.filter(x => { const t = String(x.answer == null ? '' : x.answer).replace(/[^0-9\-\/]/g, ''); return t && t !== '-' && !/^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(t); }); }
+function showFixAns() {
+  const box = $('fix-ans'), list = badAnsTargets();
+  if (!list.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = '⚠️ 정답이 이상한 숫자로 저장된 문항 <b>' + list.length + '개</b>가 있어요 (1~5번이 아니라 정답표에 겹쳐 찍히던 것). 서술형(-)으로 한꺼번에 바꿀까요?<div class="hint" style="margin:4px 0;">' + list.slice(0, 8).map(x => escapeHtml(String(x.source || '').slice(0, 30)) + ' ' + (x.num || '') + '번 → 「' + escapeHtml(String(x.answer).slice(0, 16)) + '」').join('<br>') + (list.length > 8 ? '<br>…' : '') + '</div><button type="button" class="btn primary" id="fix-ans-go" style="padding:6px 12px;">서술형(-)으로 바꾸기</button> <span class="hint" id="fix-ans-msg"></span>';
+  $('fix-ans-go').addEventListener('click', async () => {
+    const b = $('fix-ans-go'); b.disabled = true; $('fix-ans-msg').textContent = '저장 중...';
+    try {
+      const ups = list.map(x => ({ id: x.id, answer: '-' }));
+      for (let i = 0; i < ups.length; i += 40) { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups.slice(i, i + 40) }); if (!r.ok) throw new Error(r.error || '저장 실패'); }
+      list.forEach(x => { x.answer = '-'; });
+      render(); showFixAns(); alert('바꿨어요: ' + list.length + '개 문항');
+    } catch (e) { $('fix-ans-msg').textContent = '⚠️ ' + e.message; b.disabled = false; }
+  });
+}
 function showFixUnits() {
   const box = $('fix-units'), list = fixUnitTargets();
   if (!list.length) { box.style.display = 'none'; return; }
@@ -134,7 +152,7 @@ function showFixUnits() {
       const ups = list.map(x => ({ id: x.q.id, unit: x.t.unit, grade: x.t.grade }));
       for (let i = 0; i < ups.length; i += 40) { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups.slice(i, i + 40) }); if (!r.ok) throw new Error(r.error || '저장 실패'); }
       list.forEach(x => { x.q.unit = x.t.unit; x.q.grade = x.t.grade; });
-      render(); showFixUnits(); alert('정리했어요: ' + list.length + '개 문항');
+      render(); showFixUnits(); showFixAns(); alert('정리했어요: ' + list.length + '개 문항');
     } catch (e) { $('fix-units-msg').textContent = '⚠️ ' + e.message; b.disabled = false; }
   });
 }
