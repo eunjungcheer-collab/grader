@@ -120,7 +120,7 @@ async function wnComposeDocs(s, g, kind, files, opt, qrBase64) {
     const o = { base64: it.base64, width: it.width, height: it.height, naturalW: it.naturalW, num: it.num, numRect: it.numRect, explBase64: it.explBase64, explW: it.explW, explH: it.explH, wrongTimes: it.wrongTimes };
     if (single) { o.answer = es[0].answer; if (withGiven) o.givenAns = es[0].given; } else { o.subAnswers = es.map(x => x.answer); o.subNums = es.map(x => x.n); o.numStart = es.length ? es[0].n : 1; }
     return o;
-  }), { keepTitle: false });
+  }), { keepTitle: false, kindLabel: label, studentName: s.studentName, examTitle: s.examTitle });
   if (kind === 'note') {
     const sc = s.total ? s.score100 + '점' : '';
     if (files.student) out.student = await C({ scoreText: (opt.round || 1) > 1 ? '' : sc, withExpl: !!opt.withExpl, labelMode: 'given', kindLabel: RL + '오답노트' });

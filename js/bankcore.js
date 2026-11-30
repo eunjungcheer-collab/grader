@@ -2013,11 +2013,16 @@
     const W = 595.28, H = 841.89, marginX = 30, marginBottom = 36, gap = 12, colGap = 14;
     const areaW = W - marginX * 2, colW = (areaW - colGap) / 2;
     const colX = [marginX, marginX + colW + colGap];
-    const hdr = headerPngEx(title + ' (강사용)', Math.round(areaW - (opts.qrReserve || 0)), '※ 강사용: 정답(빨간 동그라미)과 해설이 각 문제 바로 아래에 있습니다. 학생에게 나눠주지 마세요.', opts.keepTitle), headH = hdr.h;
+    // 오답노트·다시풀기 강사용: 학생용과 같은 제목 배지(「N차 다시풀기」 + 학생 이름 · 시험 제목)
+    const mkHdr = function (wd) {
+      if (opts.kindLabel) { const r = wrongNoteHeaderPng((opts.studentName || '') + (opts.examTitle ? '  ·  ' + opts.examTitle : ''), '강사용 · 정답·해설 포함 · 학생에게 나눠주지 마세요', wd, opts.kindLabel); return { b64: r.base64, h: r.h }; }
+      return headerPngEx(title + ' (강사용)', wd, '※ 강사용: 정답(빨간 동그라미)과 해설이 각 문제 바로 아래에 있습니다. 학생에게 나눠주지 마세요.', opts.keepTitle);
+    };
+    const hdr = mkHdr(Math.round(areaW - (opts.qrReserve || 0))), headH = hdr.h;
     const marginTop = 74 + 12 + (headH - 48), maxH = H - marginTop - marginBottom;
     const headImg = await doc.embedPng(b64ToBytes(hdr.b64));
     // 첫 쪽엔 오른쪽 위에 QR이 있으니 제목 상자를 QR 자리만큼 줄여서(그림 그대로, 늘리지 않고) 그리고, 다음 쪽부터는 전체 폭 제목 상자를 쓴다
-    const hdrW = (opts.qrReserve || 0) ? headerPngEx(title + ' (강사용)', Math.round(areaW), '※ 강사용: 정답(빨간 동그라미)과 해설이 각 문제 바로 아래에 있습니다. 학생에게 나눠주지 마세요.', opts.keepTitle) : hdr;
+    const hdrW = (opts.qrReserve || 0) ? mkHdr(Math.round(areaW)) : hdr;
     const headImgW = hdrW === hdr ? headImg : await doc.embedPng(b64ToBytes(hdrW.b64));
     const RED = rgb(0.85, 0.1, 0.1);
     let page, ys, col;
