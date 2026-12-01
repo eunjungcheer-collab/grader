@@ -4356,12 +4356,18 @@
     if (!pd.items.some(it => /^배\s*점$/.test(String(it.str).trim()))) return null;
     const its = pd.items.filter(it => String(it.str).trim()).slice().sort((a, b) => a.top - b.top);
     const rows = []; its.forEach(it => { const r = rows[rows.length - 1]; if (r && Math.abs(it.top - r.top) < 4) r.items.push(it); else rows.push({ top: it.top, items: [it] }); });
+    // 열 순서: 「문항 | 배점 | 정답」인 표가 많지만 「문항 | 정답 | 배점」인 표도 있다 → 머리글에서 「정답」이 「배점」보다 왼쪽에 있으면 정답·배점 자리를 바꿔 읽는다
+    let ansFirst = false;
+    { const hs = pd.items.filter(it => String(it.str).replace(/\s+/g, '') === '정답'), hb = pd.items.filter(it => String(it.str).replace(/\s+/g, '') === '배점');
+      const pr = []; hs.forEach(a => hb.forEach(b => { if (Math.abs(a.top - b.top) < 5 && Math.abs(a.x - b.x) < 90) pr.push({ x: Math.min(a.x, b.x), af: a.x < b.x }); }));
+      pr.sort((a, b) => a.x - b.x); if (pr.length) ansFirst = pr[0].af; }
     const out = {}, notes = [];
     rows.forEach(r => {
       const t = r.items.sort((a, b) => a.x - b.x).map(i => String(i.str).trim()).filter(Boolean);
       for (let i = 0; i + 2 < t.length;) {
-        if (/^\d{1,2}$/.test(t[i]) && /^\d(\.\d)?$/.test(t[i + 1]) && /^[1-5](\s*[,，]\s*[1-5])*$/.test(t[i + 2])) {
-          const n = parseInt(t[i], 10), parts = t[i + 2].split(/[,，]/).map(x => x.trim());
+        const ai = ansFirst ? i + 1 : i + 2, pi = ansFirst ? i + 2 : i + 1;
+        if (/^\d{1,2}$/.test(t[i]) && /^\d{1,2}(\.\d)?$/.test(t[pi]) && /^[1-5](\s*[,，]\s*[1-5])*$/.test(t[ai])) {
+          const n = parseInt(t[i], 10), parts = t[ai].split(/[,，]/).map(x => x.trim());
           let j = i + 3, mark = false, isAnd = false; if (/^(OR|or)$/.test(t[j] || '') || /^[Oo○◯ㅇ]$/.test(t[j] || '')) { mark = true; j++; } else if (/^(AND|and)$/.test(t[j] || '')) { isAnd = true; j++; }
           if (!(n in out)) {
             if (parts.length > 1 && mark) { out[n] = Array.from(new Set(parts)).sort().join('/'); notes.push(n + '번: ' + parts.join(' 또는 ') + ' 중 하나만 맞아도 정답(OR)으로 입력했어요'); }
