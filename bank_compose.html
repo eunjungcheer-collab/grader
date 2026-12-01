@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 조합 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612020150">
+<link rel="stylesheet" href="css/style.css?v=202612020200">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,15 +20,15 @@
   <div id="content" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612020150"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612020150"></script>
-<script src="js/config.js?v=202612020150"></script>
-<script src="js/api.js?v=202612020150"></script>
-<script src="js/common.js?v=202612020150"></script>
-<script src="js/bankcore.js?v=202612020150"></script>
-<script src="js/vendor/pdf.min.js?v=202612020150"></script>
-<script src="js/printpdf.js?v=202612020150"></script>
-<script src="js/pdfui.js?v=202612020150"></script>
+<script src="js/vendor/qrcode.min.js?v=202612020200"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612020200"></script>
+<script src="js/config.js?v=202612020200"></script>
+<script src="js/api.js?v=202612020200"></script>
+<script src="js/common.js?v=202612020200"></script>
+<script src="js/bankcore.js?v=202612020200"></script>
+<script src="js/vendor/pdf.min.js?v=202612020200"></script>
+<script src="js/printpdf.js?v=202612020200"></script>
+<script src="js/pdfui.js?v=202612020200"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -623,7 +623,7 @@ function orphanLinks(picks) {
   });
   return out;
 }
-function expandGroups(picks) {
+function expandGroups(picks, force) {
   const bySrc = {};
   allQuestions.forEach(q => { if (q.num) (bySrc[q.source] = bySrc[q.source] || []).push(q); });
   const out = [], seen = new Set(); let added = 0;
@@ -634,7 +634,7 @@ function expandGroups(picks) {
     if (!root) { seen.add(q.id); out.push(q); return; }
     const noUq = z => !z.unit || /미지정/.test(String(z.unit));
     // 같은 지문을 쓰는 문항만 함께 넣는다. 단원이 서로 다른 문항은 연결이 잘못 읽힌 것일 수 있어서 끌어오지 않는다 (선택하지 않은 단원 문항이 섞이던 원인 후보)
-    const mates = (bySrc[q.source] || []).filter(x => (x.num === root || headOf(x) === root) && (x === q || x.kind === q.kind) && (x === q || noUq(x) || noUq(q) || unitNoOf(x) === unitNoOf(q))).sort((a, b) => a.num - b.num);
+    const mates = (bySrc[q.source] || []).filter(x => (x.num === root || headOf(x) === root) && (x === q || x.kind === q.kind) && (force || x === q || noUq(x) || noUq(q) || unitNoOf(x) === unitNoOf(q))).sort((a, b) => a.num - b.num);
     if (mates.length < 2) { seen.add(q.id); out.push(q); return; }
     mates.forEach(x => { if (seen.has(x.id)) return; seen.add(x.id); out.push(x); if (!picks.some(p => p.id === x.id)) added++; });
   });
@@ -720,7 +720,7 @@ function renderOrphans() {
   box.innerHTML = '<div class="banner" style="text-align:left;margin:0 0 10px;background:#FDECEA;border:2px solid #C1392B;color:#7A1F14;"><b>⚠️ 그림·표가 빠진 문항이 ' + o.length + '개 있어요</b><div class="hint" style="margin:4px 0 6px;color:#7A1F14;">' +
     o.slice(0, 6).map(x => escapeHtml(nm(x.q)) + ' ← ' + escapeHtml(nm(x.root)) + '의 그림·표를 같이 써요').join('<br>') + (o.length > 6 ? '<br>… 외 ' + (o.length - 6) + '개' : '') +
     '<br>같이 넣지 않으면 학생이 그림 없이 풀어야 해요.</div><button type="button" class="btn primary" id="orphan-fix" style="padding:8px 14px;">🔗 앞 문항 함께 넣기</button></div>';
-  $('orphan-fix').onclick = () => { reviewPicks = expandGroups(reviewPicks); renderReview(); };
+  $('orphan-fix').onclick = () => { const before = reviewPicks.length; reviewPicks = expandGroups(reviewPicks, true); renderReview(); if (orphanLinks(reviewPicks).length) alert('앞 문항을 찾지 못한 것이 남아 있어요. 문제은행에서 그 문항의 「그림 연결」을 확인해 주세요.'); else if (reviewPicks.length === before) alert('이미 모두 들어 있어요.'); };
 }
 function renderReviewList() {
   try { renderUnitAudit(); } catch (e) {}
