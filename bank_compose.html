@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 조합 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612020230">
+<link rel="stylesheet" href="css/style.css?v=202612020245">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,15 +20,15 @@
   <div id="content" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612020230"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612020230"></script>
-<script src="js/config.js?v=202612020230"></script>
-<script src="js/api.js?v=202612020230"></script>
-<script src="js/common.js?v=202612020230"></script>
-<script src="js/bankcore.js?v=202612020230"></script>
-<script src="js/vendor/pdf.min.js?v=202612020230"></script>
-<script src="js/printpdf.js?v=202612020230"></script>
-<script src="js/pdfui.js?v=202612020230"></script>
+<script src="js/vendor/qrcode.min.js?v=202612020245"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612020245"></script>
+<script src="js/config.js?v=202612020245"></script>
+<script src="js/api.js?v=202612020245"></script>
+<script src="js/common.js?v=202612020245"></script>
+<script src="js/bankcore.js?v=202612020245"></script>
+<script src="js/vendor/pdf.min.js?v=202612020245"></script>
+<script src="js/printpdf.js?v=202612020245"></script>
+<script src="js/pdfui.js?v=202612020245"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -939,7 +939,13 @@ async function finalize(printAfter) {
     $('na-save').addEventListener('click', async () => {
       const ups = []; err.querySelectorAll('.na-in').forEach(i => { const v = i.value.trim().replace(/[①②③④⑤]/g, c => '①②③④⑤'.indexOf(c) + 1).replace(/\s*(?:또는|or|OR|,|，|、)\s*/g, '/').replace(/\/+$/, ''); if (v === '-' || /^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(v)) ups.push({ id: i.dataset.id, answer: v }); });
       if (ups.length < noAns.length) { alert('정답은 1~5 숫자(복수정답은 1/3)나 서술형 -로 모든 칸에 적어 주세요.'); return; }
-      try { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups }); if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패'); ups.forEach(u => { const q = picks.find(z => z.id === u.id); if (q) q.answer = u.answer; }); err.innerHTML = ''; finalize(printAfter); } catch (e1) { alert('⚠️ ' + e1.message); }
+      try { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups }); if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패'); ups.forEach(u => { const q = picks.find(z => z.id === u.id); if (q) q.answer = u.answer; });
+        // 원본 시험지의 정답표에도 같은 정답을 넣는다 (그 시험지로 채점할 때도 맞게)
+        const notes = [], byEx = {};
+        ups.forEach(u => { const q = picks.find(z => z.id === u.id), ex = q && (window._acExams || []).find(e => srcKey(e.title) === srcKey(q.source)); if (ex && q.num > 0) { (byEx[ex.id] = byEx[ex.id] || { ex: ex, ans: (ex.answers || []).map(a => String(a == null ? '' : a)), nums: [] }); byEx[ex.id].ans[q.num - 1] = u.answer; byEx[ex.id].nums.push(q.num); } else notes.push((q ? q.source + ' ' + q.num + '번' : u.id) + ': 원본 시험지를 찾지 못해 문제은행에만 저장'); });
+        for (const k of Object.keys(byEx)) { const b = byEx[k]; try { const r2 = await callApi('updateExamAnswers', { password: getTeacherPassword(), id: b.ex.id, answers: b.ans }); if (!r2 || !r2.ok) throw new Error((r2 && r2.error) || '저장 실패'); b.ex.answers = b.ans; } catch (e3) { notes.push('「' + b.ex.title + '」 ' + b.nums.join(',') + '번: 원본 시험지 정답표에는 못 넣었어요 (' + (e3.message || e3) + ') — 정답점검 화면에서 고쳐 주세요'); } }
+        if (notes.length) alert('문제은행에는 저장했어요.\n' + notes.join('\n'));
+        err.innerHTML = ''; finalize(printAfter); } catch (e1) { alert('⚠️ ' + e1.message); }
     });
     $('review-area').scrollIntoView({ behavior: 'smooth' });
     return;
