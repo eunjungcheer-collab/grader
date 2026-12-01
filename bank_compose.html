@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 조합 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612020100">
+<link rel="stylesheet" href="css/style.css?v=202612020120">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,15 +20,15 @@
   <div id="content" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612020100"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612020100"></script>
-<script src="js/config.js?v=202612020100"></script>
-<script src="js/api.js?v=202612020100"></script>
-<script src="js/common.js?v=202612020100"></script>
-<script src="js/bankcore.js?v=202612020100"></script>
-<script src="js/vendor/pdf.min.js?v=202612020100"></script>
-<script src="js/printpdf.js?v=202612020100"></script>
-<script src="js/pdfui.js?v=202612020100"></script>
+<script src="js/vendor/qrcode.min.js?v=202612020120"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612020120"></script>
+<script src="js/config.js?v=202612020120"></script>
+<script src="js/api.js?v=202612020120"></script>
+<script src="js/common.js?v=202612020120"></script>
+<script src="js/bankcore.js?v=202612020120"></script>
+<script src="js/vendor/pdf.min.js?v=202612020120"></script>
+<script src="js/printpdf.js?v=202612020120"></script>
+<script src="js/pdfui.js?v=202612020120"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -901,9 +901,23 @@ async function finalize(printAfter) {
     catch (pe) { err.innerHTML = '<div class="banner error">인쇄를 시작하지 못했어요: ' + escapeHtml(pe.message) + '</div>'; }
     hideSpinner(); return;
   }
-  const noAns = picks.filter(q => !q.answer);
-  if (noAns.length) {
-    err.innerHTML = '<div class="banner error">정답이 없는 문항이 ' + noAns.length + '개 있어요. 문제은행에서 정답을 먼저 입력하거나 검토 화면에서 빼주세요.</div>';
+  let noAns = picks.filter(q => !q.answer);
+  if (noAns.length) {      // 정답이 비어 있는 문항은 원본 시험지의 정답표에서 자동으로 채운다
+    showSpinner('정답 없는 ' + noAns.length + '개를 원본 시험지에서 찾는 중...');
+    try {
+      const le = await callApi('listExams', { password: getTeacherPassword() }), exs = (le && le.exams) || [], ups = [];
+      noAns.forEach(q => { const ex = exs.find(e => srcKey(e.title) === srcKey(q.source)); const a = ex && Array.isArray(ex.answers) && q.num > 0 ? String(ex.answers[q.num - 1] == null ? '' : ex.answers[q.num - 1]).trim() : ''; if (a && (a === '-' || /^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(a))) { q.answer = a; ups.push({ id: q.id, answer: a }); } });
+      if (ups.length) { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups }); if (!r || !r.ok) throw new Error((r && r.error) || '정답을 저장하지 못했어요'); }
+    } catch (e0) {}
+    hideSpinner(); noAns = picks.filter(q => !q.answer);
+  }
+  if (noAns.length) {      // 그래도 못 채운 문항: 어느 문항인지 그림과 함께 보여 주고 여기서 바로 정답을 적게 한다
+    err.innerHTML = '<div class="banner error" style="text-align:left;"><b>원본 시험지에서도 정답을 찾지 못한 문항이 ' + noAns.length + '개 있어요.</b> 그림을 보고 정답을 적고 「저장하고 계속」을 누르세요.' + noAns.map(q => '<div style="display:flex;gap:10px;align-items:center;margin-top:10px;background:#fff;border-radius:8px;padding:8px;"><img src="' + driveThumb(q.fileId, 420) + '" style="width:min(220px,45%);border:1px solid #ddd;border-radius:6px;"><div style="flex:1;"><div style="font-size:12px;color:#555;">' + escapeHtml(q.source || '') + ' · ' + (q.num || '?') + '번</div><input type="text" class="na-in" data-id="' + escapeHtml(q.id) + '" maxlength="12" inputmode="numeric" placeholder="정답 (서술형은 -)" style="width:100%;font-size:18px;margin-top:4px;"></div></div>').join('') + '<button type="button" class="btn" id="na-save" style="margin-top:12px;">저장하고 계속</button></div>';
+    $('na-save').addEventListener('click', async () => {
+      const ups = []; err.querySelectorAll('.na-in').forEach(i => { const v = i.value.trim().replace(/[①②③④⑤]/g, c => '①②③④⑤'.indexOf(c) + 1); if (v === '-' || /^[1-5]{1,5}(\/[1-5]{1,5})*$/.test(v)) ups.push({ id: i.dataset.id, answer: v }); });
+      if (ups.length < noAns.length) { alert('정답은 1~5 숫자(복수정답은 1/3)나 서술형 -로 모든 칸에 적어 주세요.'); return; }
+      try { const r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups }); if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패'); ups.forEach(u => { const q = picks.find(z => z.id === u.id); if (q) q.answer = u.answer; }); err.innerHTML = ''; finalize(printAfter); } catch (e1) { alert('⚠️ ' + e1.message); }
+    });
     $('review-area').scrollIntoView({ behavior: 'smooth' });
     return;
   }
