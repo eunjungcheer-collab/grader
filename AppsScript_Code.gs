@@ -1555,7 +1555,8 @@ function actionUpdateExamAnswers_(p) {
     for (let i = old.length; i < next.length; i++) if (!isSubjective_(next[i])) okAdd = false;
     if (!okAdd) return { ok: false, error: '문항 수(' + old.length + '개)는 바꿀 수 없어요. 맨 뒤에 서술형(-)만 더할 수 있어요.' };
   } else if (next.length !== old.length) return { ok: false, error: '문항 수(' + old.length + '개)는 바꿀 수 없어요.' };
-  if (next.some(function (a) { return !a; })) return { ok: false, error: '비어 있는 정답이 있어요. 주관식은 - 로 적어 주세요.' };
+  // keepBlank: 정답 한두 칸만 고치는 일괄 보정에서, 다른 칸이 원래 비어 있어도 그대로 두고 저장한다
+  if (!p.keepBlank && next.some(function (a) { return !a; })) return { ok: false, error: '비어 있는 정답이 있어요. 주관식은 - 로 적어 주세요.' };
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -1573,7 +1574,7 @@ function actionUpdateExamAnswers_(p) {
           const given = String(r[2]).split(',');
           let score = 0, objective = 0;
           for (let k = 0; k < next.length; k++) {
-            if (isSubjective_(next[k])) continue;
+            if (!next[k] || isSubjective_(next[k])) continue;      // 정답이 비어 있는 칸은 채점에서 뺀다
             if (String(given[k]).trim() === '~') continue;       // 학생이 안 푼다고 뺀 문항
             objective++;
             if (ansMatches_(given[k], next[k])) score++;
