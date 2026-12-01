@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 조합 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612020300">
+<link rel="stylesheet" href="css/style.css?v=202612020330">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,15 +20,15 @@
   <div id="content" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612020300"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612020300"></script>
-<script src="js/config.js?v=202612020300"></script>
-<script src="js/api.js?v=202612020300"></script>
-<script src="js/common.js?v=202612020300"></script>
-<script src="js/bankcore.js?v=202612020300"></script>
-<script src="js/vendor/pdf.min.js?v=202612020300"></script>
-<script src="js/printpdf.js?v=202612020300"></script>
-<script src="js/pdfui.js?v=202612020300"></script>
+<script src="js/vendor/qrcode.min.js?v=202612020330"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612020330"></script>
+<script src="js/config.js?v=202612020330"></script>
+<script src="js/api.js?v=202612020330"></script>
+<script src="js/common.js?v=202612020330"></script>
+<script src="js/bankcore.js?v=202612020330"></script>
+<script src="js/vendor/pdf.min.js?v=202612020330"></script>
+<script src="js/printpdf.js?v=202612020330"></script>
+<script src="js/pdfui.js?v=202612020330"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -141,6 +141,9 @@ let schoolFilter = new Set();   // 기출문제를 학교·시험별로 좁힐 �
 let yearFilter = new Set();     // 기출문제를 출제년도별로 좁힐 때(비어있으면 전체 연도)
 const yearName = q => q.year || '(연도 없음)';
 const schoolName = q => q.school || '(학교·시험 이름 없음)';
+// 학교 이름만 뽑는다: "불암중 2학기 기말고사 원안" → 불암중, "불암 -2 기말고사" → 불암중 (시험 이름이 학교 칸에 들어 있어도 학교별로 묶인다)
+const schoolGroup = q => { const t = String(q.school || '').trim(); if (!t) return '(학교 이름 없음)'; let m = t.match(/([가-힣]{2,5}?)(?:중학교|중)(?![가-힣])/); if (m) return m[1] + '중'; m = t.match(/^([가-힣]{2,4})(?=[\s\-\d·.]|$)/); if (m && !/학기|시험|고사|기말|중간|모의|예상|원안|정답/.test(m[1])) return m[1] + '중'; return t; };
+const schoolHit = (set, q) => set.has(schoolGroup(q)) || set.has(schoolName(q));
 // ───────── 검색: "불암중", "중1 2단원", "전기 2022" 처럼 띄어 쓴 낱말이 모두 들어 있는 문항만 (검색 중에는 일반·기출·교재 구분 없이 찾는다) ─────────
 let searchTokens = [];
 const _norm = x => String(x == null ? '' : x).replace(/\s+/g, '').toLowerCase();
@@ -178,7 +181,7 @@ function passesFilters(q) {
   if (searchTokens.length) return matchesSearch(q);
   if (kindFilter && q.kind !== kindFilter) return false;
   if (bookFilter.size && q.kind === '교재' && !bookFilter.has(bookNameOf(q))) return false;       // 교재 선택은 내신교재 문제에만 적용
-  if (schoolFilter.size && q.kind === '기출' && !schoolFilter.has(schoolName(q))) return false;   // 학교 선택은 기출문제에만 적용
+  if (schoolFilter.size && q.kind === '기출' && !schoolHit(schoolFilter, q)) return false;   // 학교 선택은 기출문제에만 적용
   if (yearFilter.size && q.kind === '기출' && !yearFilter.has(yearName(q))) return false;       // 연도 선택도 기출문제에만 적용
   return true;
 }
@@ -257,13 +260,16 @@ function renderBookFilter() {
 }
 function renderSchoolFilter() {
   const box = $('school-filter');
-  const cnt = {};
-  allQuestions.filter(isPastExam).forEach(q => { const k = schoolName(q); cnt[k] = (cnt[k] || 0) + 1; });
-  const names = Object.keys(cnt).sort(naturalCompare);
-  if (kindFilter === '일반' || !names.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="hint" style="margin:6px 0 2px;">기출문제를 학교·시험별로 좁히기 (아무것도 안 고르면 모두)</div>' +
-    names.map(n => '<label class="bank-include-label school-chip"><input type="checkbox" class="sch" data-s="' + escapeHtml(n) + '"' + (schoolFilter.has(n) ? ' checked' : '') + '> ' + escapeHtml(n) + ' <span class="muted">(' + cnt[n] + ')</span></label>').join('');
-  box.querySelectorAll('.sch').forEach(c => c.addEventListener('change', () => { if (c.checked) schoolFilter.add(c.dataset.s); else schoolFilter.delete(c.dataset.s); renderUnits(); showAvail(); }));
+  const cnt = {}, cntEx = {}, exOf = {};
+  allQuestions.filter(isPastExam).forEach(q => { const g = schoolGroup(q), k = schoolName(q); cnt[g] = (cnt[g] || 0) + 1; cntEx[k] = (cntEx[k] || 0) + 1; exOf[k] = g; });
+  const groupsN = Object.keys(cnt).sort(naturalCompare), names = Object.keys(cntEx).sort(naturalCompare);
+  if (kindFilter === '일반' || !groupsN.length) { box.innerHTML = ''; return; }
+  const chip = (cls, n, c, on) => '<label class="bank-include-label school-chip"><input type="checkbox" class="' + cls + '" data-s="' + escapeHtml(n) + '"' + (on ? ' checked' : '') + '> ' + escapeHtml(n) + ' <span class="muted">(' + c + ')</span></label>';
+  box.innerHTML = '<div class="hint" style="margin:6px 0 2px;">학교로 좁히기 (아무것도 안 고르면 모든 학교) <button type="button" class="btn ghost" id="sch-clear" style="padding:2px 8px;font-size:12px;">선택 해제</button></div>' +
+    groupsN.map(n => chip('sch', n, cnt[n], schoolFilter.has(n))).join('') +
+    '<details style="margin-top:8px;"' + (names.some(n => schoolFilter.has(n)) ? ' open' : '') + '><summary class="hint" style="cursor:pointer;">시험지별로 더 좁히기 (' + names.length + '개)</summary>' + names.map(n => chip('sch', n, cntEx[n], schoolFilter.has(n))).join('') + '</details>';
+  box.querySelectorAll('.sch').forEach(c => c.addEventListener('change', () => { if (c.checked) schoolFilter.add(c.dataset.s); else schoolFilter.delete(c.dataset.s); renderSchoolFilter(); renderUnits(); showAvail(); }));
+  const cl = $('sch-clear'); if (cl) cl.addEventListener('click', () => { schoolFilter.clear(); renderSchoolFilter(); renderUnits(); showAvail(); });
 }
 function updatePastFilterBox() {
   const has = allQuestions.some(isPastExam);
@@ -301,7 +307,7 @@ function renderUnits() {
   keys.forEach(k => { const g = groupMeta[k].grade; (byGrade[g] = byGrade[g] || []).push(k); });
   const grades = Object.keys(byGrade).sort((a, b) => gradeRank(a) - gradeRank(b));
   if (!grades.length) { $('unit-box').innerHTML = '<p class="hint">이 조건에 맞는 문항이 없어요.</p>'; return; }
-  $('unit-box').innerHTML = grades.map(g => {
+  $('unit-box').innerHTML = '<div style="margin:0 0 8px;"><button type="button" class="btn ghost" id="unit-allchk" style="padding:6px 12px;font-size:14px;">☑ 보이는 단원 모두 체크</button> <button type="button" class="btn ghost" id="unit-nonechk" style="padding:6px 12px;font-size:14px;">☐ 모두 해제</button></div>' + grades.map(g => {
     const ks = byGrade[g].sort((a, b) => naturalCompare(groupMeta[a].unit, groupMeta[b].unit));
     const total = ks.reduce((n, k) => n + groups[k].filter(passesFilters).length, 0);
     return '<div class="grade-block"><div class="grade-head"><label class="bank-include-label"><input type="checkbox" class="grade-all" data-g="' + escapeHtml(g) + '"> <b>' +
@@ -325,6 +331,8 @@ function renderUnits() {
     toggleSubRows();
     showAvail();
   }));
+  { const setAll = on => { box.querySelectorAll('.use').forEach(u => { u.checked = on; if (on) unitState.checked.add(u.dataset.u); else unitState.checked.delete(u.dataset.u); }); toggleSubRows(); syncGradeBoxes(); showAvail(); };
+    $('unit-allchk').addEventListener('click', () => setAll(true)); $('unit-nonechk').addEventListener('click', () => setAll(false)); }
   syncGradeBoxes();
 }
 // 학년 칸의 체크 상태: 그 학년 단원이 전부 체크되어 있으면 체크
