@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>문제은행 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612012100">
+<link rel="stylesheet" href="css/style.css?v=202612012315">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -86,11 +86,11 @@
   <div id="pager" class="sort-bar" style="justify-content:center;"></div>
 </template>
 
-<script src="js/config.js?v=202612012100"></script>
-<script src="js/api.js?v=202612012100"></script>
-<script src="js/common.js?v=202612012100"></script>
-<script src="js/bankcore.js?v=202612012100"></script>
-<script src="js/pdfui.js?v=202612012100"></script>
+<script src="js/config.js?v=202612012315"></script>
+<script src="js/api.js?v=202612012315"></script>
+<script src="js/common.js?v=202612012315"></script>
+<script src="js/bankcore.js?v=202612012315"></script>
+<script src="js/pdfui.js?v=202612012315"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -105,7 +105,7 @@ async function load() {
   try {
     const res = await callApi('listQuestions', { password: getTeacherPassword() });
     if (!res.ok) { $('total-text').textContent = res.error; return; }
-    res.questions.forEach(q => { const t = String(q.source || ''); if (/\[일반\]/.test(t)) { if (q.kind === '기출') { q.kind = '일반'; q.school = ''; q.year = ''; } } else if (/\[기출\]/.test(t) && q.kind !== '교재') q.kind = '기출'; });      // 시험지 이름 앞 [일반]·[기출] 표시가 문제 종류를 정한다
+    res.questions.forEach(q => { const t = String(q.source || ''); if (/\[일반\]/.test(t)) { if (q.kind === '기출' || q.kind === '교재') { q.kind = '일반'; q.school = ''; q.year = ''; } } else if (/\[교재\]/.test(t)) { if (q.kind !== '교재') { q.kind = '교재'; q.school = ''; q.year = ''; } } else if (/\[기출\]/.test(t) && q.kind !== '교재') q.kind = '기출'; });      // 시험지 이름 앞 [일반]·[기출] 표시가 문제 종류를 정한다
     all = res.questions.slice().reverse();
     try { await ensureToc(); } catch (e) {}
     render(); showFixUnits(); showFixAns();
@@ -307,6 +307,7 @@ function render() {
       </div>
       <div class="qbtns">
         <button class="btn ghost save">단원 저장</button>
+        <button class="btn outline srccrop" title="이 문항을 처음 만든 원본 시험지에서 문제 영역 조정 화면을 바로 열어요">✂ 영역 조정</button>
         <button class="btn danger del">삭제</button>
       </div>
     </div>`).join('') : '<div class="card center muted">해당하는 문항이 없어요.</div>';
@@ -417,6 +418,15 @@ function render() {
       const newAuto = (q1.unit === unit ? (q1.auto || 0) : (q1.auto || 0) & ~2) & (keepSub ? 3 : 2);      // 단원을 바꿨으면 단원 🤖 해제, 소단원이 비면 소단원 🤖도 해제
       const res = await callApi('updateQuestion', { password: getTeacherPassword(), id: id, unit: unit, sub: keepSub, auto: newAuto });
       if (res.ok) { const q = all.find(x => x.id === id); q.unit = unit; q.sub = keepSub; q.auto = newAuto; render(); } else alert(res.error);
+    });
+    el.querySelector('.srccrop').addEventListener('click', async ev => {
+      const x = all.find(z => z.id === id), btn = ev.currentTarget, old = btn.textContent; btn.disabled = true; btn.textContent = '찾는 중...';
+      try {
+        const le = await callApi('listExams', { password: getTeacherPassword() });
+        const ex = ((le && le.exams) || []).find(e => srcKey(e.title) === srcKey(x.source));
+        if (!ex) { alert('원본 시험지 「' + (x.source || '(출처 없음)') + '」를 찾지 못했어요. 이미 삭제됐거나 이름이 바뀐 것 같아요.'); return; }
+        window.open('teacher_new.html?review=' + encodeURIComponent(ex.id) + (x.num > 0 ? '&crop=' + x.num : ''), '_blank');
+      } catch (e) { alert('⚠️ ' + e.message); } finally { btn.disabled = false; btn.textContent = old; }
     });
     el.querySelector('.del').addEventListener('click', async () => {
       if (!confirm('이 문항을 삭제할까요?')) return;

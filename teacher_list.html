@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험지 목록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612012100">
+<link rel="stylesheet" href="css/style.css?v=202612012315">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -46,11 +46,11 @@
   <div id="list-container" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/config.js?v=202612012100"></script>
-<script src="js/api.js?v=202612012100"></script>
-<script src="js/common.js?v=202612012100"></script>
-<script src="js/bankcore.js?v=202612012100"></script>
-<script src="js/pdfui.js?v=202612012100"></script>
+<script src="js/config.js?v=202612012315"></script>
+<script src="js/api.js?v=202612012315"></script>
+<script src="js/common.js?v=202612012315"></script>
+<script src="js/bankcore.js?v=202612012315"></script>
+<script src="js/pdfui.js?v=202612012315"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -106,7 +106,7 @@ renderHeader();
         });
       } }
     const st = { kind: '', grade: '', unit: '', sort: 'new', q: '', book: '', subj: '', past: '', fy: '', fk: '', fs: '', fg: '' };
-    const isBook = ex => !!ex.bookTitle && !ex.hasRecipe;      // 교재 QR 합본으로 등록한 단원 시험지
+    const isBook = ex => (!!ex.bookTitle && !ex.hasRecipe) || /\[교재\]/.test(String(ex.title || ''));      // 교재 QR 합본으로 등록한 단원 시험지
     const isBank = ex => !!ex.hasRecipe;      // 문제은행에서 골라 출제한 시험지
     try { const sv = JSON.parse(sessionStorage.getItem('list_filter') || '{}'); if (sv && typeof sv === 'object') Object.assign(st, sv); } catch (e) {}
     const gradeChips = document.getElementById('grade-chips'), unitSel = document.getElementById('unit-sel'), sortSel = document.getElementById('sort-sel'), qInp = document.getElementById('q-inp');
@@ -152,7 +152,7 @@ renderHeader();
     // 기출문제 = 문제은행 출제·교재 합본이 아니면서, 제목에 「중간/기말」이나 「기출」이 있는 시험지
     const hasSchool = ex => { try { return !!extractSchoolYear(String(ex.title || '')).school; } catch (e) { return false; } };
     // 학교 이름 없이 「2021 … 중간」만 있는 시험지(최다빈출 문제집 등)는 학교 기출이 아니다
-    const isPast = ex => { const t = String(ex.title || ''); if (/\[일반\]/.test(t)) return false; if (/\[기출\]/.test(t)) return !isBook(ex); return !isBank(ex) && !isBook(ex) && (/기출/.test(t) || (!!parseExamTitle(ex).kind && hasSchool(ex))); };      // 제목 앞 [일반]·[기출] 표시는 선생님이 직접 정한 분류
+    const isPast = ex => { const t = String(ex.title || ''); if (/\[일반\]/.test(t)) return false; if (/\[교재\]/.test(t)) return false; if (/\[기출\]/.test(t)) return !isBook(ex); return !isBank(ex) && !isBook(ex) && (/기출/.test(t) || (!!parseExamTitle(ex).kind && hasSchool(ex))); };      // 제목 앞 [일반]·[기출] 표시는 선생님이 직접 정한 분류
     function drawFlags() {
       const base = exams.filter(ex => kindOk(ex)), np = base.filter(isPast).length, ns = base.filter(ex => (!st.past || isPast(ex)) && ex.subjectiveCount > 0).length;
       const pb = document.getElementById('past-btn'), sb = document.getElementById('subj-btn');

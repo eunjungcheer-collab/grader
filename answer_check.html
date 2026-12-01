@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612012100">
+<link rel="stylesheet" href="css/style.css?v=202612012315">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,15 +40,15 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612012100"></script>
-<script src="js/api.js?v=202612012100"></script>
-<script src="js/common.js?v=202612012100"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612012100"></script>
-<script src="js/vendor/pdf.min.js?v=202612012100"></script>
-<script src="js/printpdf.js?v=202612012100"></script>
-<script src="js/pdfui.js?v=202612012100"></script>
-<script src="js/pdfview.js?v=202612012100"></script>
-<script src="js/bankcore.js?v=202612012100"></script>
+<script src="js/config.js?v=202612012315"></script>
+<script src="js/api.js?v=202612012315"></script>
+<script src="js/common.js?v=202612012315"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612012315"></script>
+<script src="js/vendor/pdf.min.js?v=202612012315"></script>
+<script src="js/printpdf.js?v=202612012315"></script>
+<script src="js/pdfui.js?v=202612012315"></script>
+<script src="js/pdfview.js?v=202612012315"></script>
+<script src="js/bankcore.js?v=202612012315"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -416,12 +416,44 @@ function renderList() {
   rows.sort((a, b) => (((a.r.checked && !checkedIssue(a.ex)) ? 1 : 0) - ((b.r.checked && !checkedIssue(b.ex)) ? 1 : 0)) || ((linkMissing(b.ex) ? 1 : 0) - (linkMissing(a.ex) ? 1 : 0)) || (((((SCAN[String(b.ex.id)] || {}).sync || {}).b) ? 100 : 0) + ((SCAN[String(b.ex.id)] || {}).n || 0) * 10 + ((SCAN[String(b.ex.id)] || {}).weak || 0)) - (((((SCAN[String(a.ex.id)] || {}).sync || {}).b) ? 100 : 0) + ((SCAN[String(a.ex.id)] || {}).n || 0) * 10 + ((SCAN[String(a.ex.id)] || {}).weak || 0)) || b.r.score - a.r.score || String(b.ex.createdAt).localeCompare(String(a.ex.createdAt)));
   const susp = EXAMS.filter(ex => risk(ex).score >= 2).length;
   $('ac-sum').innerHTML = '시험지 ' + EXAMS.length + '개 중 <b>주관식이 있는 것 ' + EXAMS.filter(ex => ex.subjectiveCount > 0).length + '개</b>, 그중 <b style="color:#B91C1C">의심 ' + susp + '개</b>, 이 중 <b style="color:#B91C1C">정답을 거의 못 읽은 시험지 ' + EXAMS.filter(ex => risk(ex).unread).length + '개</b>예요. 「검사」를 누르면 문제 그림에서 보기 ①~⑤가 있는지 직접 확인해요.';
-  $('ac-list').innerHTML = rows.length ? rows.map(x => '<div class="ac-row"' + (x.r.checked && !checkedIssue(x.ex) ? ' style="background:#F0FDF4;"' : x.r.checked ? ' style="background:#FEF2F2;"' : '') + '><label title="확인했으면 체크 (목록 아래쪽에 체크된 채로 남아요)" style="display:inline-flex;align-items:center;cursor:pointer;"><input type="checkbox" class="ac-rowok" data-id="' + escapeHtml(String(x.ex.id)) + '"' + (x.r.checked ? ' checked' : '') + ' style="width:24px;height:24px;accent-color:#15803D;"></label><div class="t">' + (doneSet()[String(x.ex.id)] ? '<span title="' + doneSet()[String(x.ex.id)] + ' 저장함" style="font-size:12px;font-weight:700;color:#1D4ED8;background:#DBEAFE;border-radius:6px;padding:1px 6px;margin-right:6px;">✏️ 수정함</span>' : '') + escapeHtml(x.ex.title) + '<div class="m">' + x.ex.answerCount + '문항 · 주관식 ' + (x.ex.subjectiveCount || 0) + ' · 제출 ' + (x.ex.submissionCount || 0) + '건</div></div>' + scanBadge(x) + '<button type="button" class="btn ' + (x.r.score >= 2 ? 'primary' : 'outline') + '" data-id="' + escapeHtml(String(x.ex.id)) + '" style="padding:7px 14px;">검사</button><button type="button" class="btn ghost ac-rowdel" data-del="' + escapeHtml(String(x.ex.id)) + '" title="이 시험지 삭제 (휴지통으로 이동)" style="padding:7px 10px;color:#B91C1C;">🗑 삭제</button></div>').join('') : '<p class="muted" style="padding:12px 0;">해당하는 시험지가 없어요.</p>';
+  const bar = rows.length ? '<div class="ac-selbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:2px solid #FCA5A5;background:#FEF2F2;margin:0 -14px;padding-left:14px;padding-right:14px;"><label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="ac-selall" style="width:22px;height:22px;accent-color:#B91C1C;"> 보이는 시험지 모두 선택</label><button type="button" class="btn danger" id="ac-delsel" style="padding:7px 14px;" disabled>🗑 선택한 시험지 삭제</button><span class="hint" id="ac-selmsg"></span></div>' : '';
+  $('ac-list').innerHTML = bar + (rows.length ? rows.map(x => '<div class="ac-row"' + (x.r.checked && !checkedIssue(x.ex) ? ' style="background:#F0FDF4;"' : x.r.checked ? ' style="background:#FEF2F2;"' : '') + '><label title="삭제할 시험지 고르기 (위의 「선택한 시험지 삭제」로 한꺼번에 지워요)" style="display:inline-flex;align-items:center;cursor:pointer;"><input type="checkbox" class="ac-rowsel" data-id="' + escapeHtml(String(x.ex.id)) + '"' + (SELDEL.has(String(x.ex.id)) ? ' checked' : '') + ' style="width:24px;height:24px;accent-color:#B91C1C;"></label><label title="확인했으면 체크 (목록 아래쪽에 체크된 채로 남아요)" style="display:inline-flex;align-items:center;cursor:pointer;"><input type="checkbox" class="ac-rowok" data-id="' + escapeHtml(String(x.ex.id)) + '"' + (x.r.checked ? ' checked' : '') + ' style="width:24px;height:24px;accent-color:#15803D;"></label><div class="t">' + (doneSet()[String(x.ex.id)] ? '<span title="' + doneSet()[String(x.ex.id)] + ' 저장함" style="font-size:12px;font-weight:700;color:#1D4ED8;background:#DBEAFE;border-radius:6px;padding:1px 6px;margin-right:6px;">✏️ 수정함</span>' : '') + escapeHtml(x.ex.title) + '<div class="m">' + x.ex.answerCount + '문항 · 주관식 ' + (x.ex.subjectiveCount || 0) + ' · 제출 ' + (x.ex.submissionCount || 0) + '건</div></div>' + scanBadge(x) + '<button type="button" class="btn ' + (x.r.score >= 2 ? 'primary' : 'outline') + '" data-id="' + escapeHtml(String(x.ex.id)) + '" style="padding:7px 14px;">검사</button><button type="button" class="btn ghost ac-rowdel" data-del="' + escapeHtml(String(x.ex.id)) + '" title="이 시험지 삭제 (휴지통으로 이동)" style="padding:7px 10px;color:#B91C1C;">🗑 삭제</button></div>').join('') : '<p class="muted" style="padding:12px 0;">해당하는 시험지가 없어요.</p>');
+  wireSel(rows.map(x => String(x.ex.id)));
   $('ac-list').querySelectorAll('.ac-rowok').forEach(c => c.addEventListener('change', () => { const ex = EXAMS.find(e => String(e.id) === c.getAttribute('data-id')); if (ex) { markOk(ex, c.checked); renderList(); } }));
   $('ac-list').querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', () => inspect(b.getAttribute('data-id'))));
   $('ac-list').querySelectorAll('.ac-rowdel').forEach(b => b.addEventListener('click', () => { const ex = EXAMS.find(e => String(e.id) === b.getAttribute('data-del')); if (ex) deleteThisExam(ex, b); }));
 }
 
+const SELDEL = new Set();      // 삭제하려고 고른 시험지 id
+function wireSel(visible) {
+  const upd = () => { const n = visible.filter(id => SELDEL.has(id)).length, b = $('ac-delsel'), a = $('ac-selall'); if (!b) return; b.disabled = !n; b.textContent = n ? '🗑 선택한 ' + n + '개 삭제' : '🗑 선택한 시험지 삭제'; a.checked = n > 0 && n === visible.length; };
+  $('ac-list').querySelectorAll('.ac-rowsel').forEach(c => c.addEventListener('change', () => { const id = c.getAttribute('data-id'); if (c.checked) SELDEL.add(id); else SELDEL.delete(id); upd(); }));
+  const all = $('ac-selall'); if (all) all.addEventListener('change', () => { visible.forEach(id => { if (all.checked) SELDEL.add(id); else SELDEL.delete(id); }); $('ac-list').querySelectorAll('.ac-rowsel').forEach(c => { c.checked = all.checked; }); upd(); });
+  const db = $('ac-delsel'); if (db) db.addEventListener('click', () => deleteSelected(visible.filter(id => SELDEL.has(id))));
+  upd();
+}
+async function deleteSelected(ids) {
+  const nz = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(), msg = $('ac-selmsg'), btn = $('ac-delsel');
+  const exs = ids.map(id => EXAMS.find(e => String(e.id) === String(id))).filter(Boolean); if (!exs.length) return;
+  const names = exs.slice(0, 8).map(e => '· ' + e.title).join('\n') + (exs.length > 8 ? '\n· 외 ' + (exs.length - 8) + '개' : '');
+  if (!confirm('선택한 시험지 ' + exs.length + '개를 삭제할까요?\n\n' + names + '\n\n· 시험지·정답·QR이 지워져요 (학생이 이 QR로는 더 못 풀어요).\n· 제출 기록은 그대로 남아요.\n· 지운 시험지는 휴지통에서 복구할 수 있어요.')) return;
+  let own = {}; try { const lq = await callApi('listQuestions', { password: getTeacherPassword(), fresh: 1 }); if (lq && lq.ok) { BANK = lq.questions; exs.forEach(ex => { own[String(ex.id)] = BANK.filter(q => sameSrc(q.source, ex.title)); }); } } catch (e) {}
+  const tot = exs.reduce((a, ex) => a + (own[String(ex.id)] || []).length, 0);
+  const delBank = tot > 0 && confirm('문제은행에 이 시험지 이름으로 저장된 문항이 모두 ' + tot + '개 있어요.\n문제은행 문항도 같이 지울까요?\n\n[확인] 같이 지움   [취소] 문제은행은 그대로 둠');
+  btn.disabled = true; const fail = []; let done = 0;
+  for (const ex of exs) {
+    msg.textContent = '지우는 중... ' + (done + 1) + '/' + exs.length + ' · ' + ex.title;
+    try {
+      const r = await callApi('deleteExam', { password: getTeacherPassword(), id: ex.id, deleteSubmissions: false });
+      if (!r.ok) throw new Error(r.error || '삭제하지 못했어요');
+      if (delBank) { const qi = (own[String(ex.id)] || []).map(q => q.id); for (let i = 0; i < qi.length; i += 40) { const d = await callApi('deleteQuestions', { password: getTeacherPassword(), ids: qi.slice(i, i + 40) }); if (!d.ok) throw new Error('시험지는 지웠지만 문제은행 문항을 다 지우지 못했어요'); } BANK = null; }
+      EXAMS = EXAMS.filter(e => String(e.id) !== String(ex.id)); SELDEL.delete(String(ex.id)); done++;
+    } catch (e) { fail.push(ex.title + ' (' + (e.message || e) + ')'); }
+  }
+  renderList();
+  const m2 = $('ac-selmsg'); if (m2) m2.textContent = '✅ ' + done + '개를 지웠어요' + (fail.length ? ' · ⚠️ 못 지운 ' + fail.length + '개' : '');
+  if (fail.length) alert('못 지운 시험지:\n' + fail.join('\n'));
+}
 let CUR = null;
 const SCAN = {};   // 시험지 id -> {n: 보기 있는 주관식 문항 수, nums: [번호], err}
 // 시험지 이름과 같은 이름(출처)으로 저장된 문제은행 문항을 1~n번 번호로 찾는다 (등록 화면이 쓰는 방식). 번호가 1~n까지 하나씩 다 있을 때만 쓴다
