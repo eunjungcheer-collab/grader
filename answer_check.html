@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612010910">
+<link rel="stylesheet" href="css/style.css?v=202612011930">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,15 +40,15 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612010910"></script>
-<script src="js/api.js?v=202612010910"></script>
-<script src="js/common.js?v=202612010910"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612010910"></script>
-<script src="js/vendor/pdf.min.js?v=202612010910"></script>
-<script src="js/printpdf.js?v=202612010910"></script>
-<script src="js/pdfui.js?v=202612010910"></script>
-<script src="js/pdfview.js?v=202612010910"></script>
-<script src="js/bankcore.js?v=202612010910"></script>
+<script src="js/config.js?v=202612011930"></script>
+<script src="js/api.js?v=202612011930"></script>
+<script src="js/common.js?v=202612011930"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612011930"></script>
+<script src="js/vendor/pdf.min.js?v=202612011930"></script>
+<script src="js/printpdf.js?v=202612011930"></script>
+<script src="js/pdfui.js?v=202612011930"></script>
+<script src="js/pdfview.js?v=202612011930"></script>
+<script src="js/bankcore.js?v=202612011930"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -226,6 +226,30 @@ async function redoBank(exam, why, msgEl, btnEl) {
     location.href = 'teacher_new.html?replace=' + encodeURIComponent(String(exam.id));
   } catch (e) { if (msgEl) msgEl.textContent = '⚠️ ' + (e.message || e) + ' (일부만 지워졌을 수 있어요)'; if (btnEl) btnEl.disabled = false; }
 }
+// 번호를 못 찾은 문항의 자리를 앞·뒤 문항 위치로 짐작한다: 같은 단이면 그 사이, 단·쪽이 바뀌면 앞 문항 아래 빈 곳이나 뒤 문항 위 빈 곳 중 큰 쪽
+async function gapQuestion(doc, qs, n) {
+  const has = x => x.rect && x.page, pv = qs.filter(x => x.num < n && has(x)).pop(), nx = qs.filter(x => x.num > n && has(x))[0];
+  if (!pv && !nx) return null;
+  const sameCol = (a, b) => a.page === b.page && Math.abs(a.rect[0] - b.rect[0]) < 40;
+  const hs = qs.filter(has).map(x => x.rect[3] - x.rect[1]).sort((a, b) => a - b), medH = hs.length ? hs[Math.floor(hs.length / 2)] : 250;
+  const cand = [];
+  if (pv) {
+    const pg = (await doc.getPage(pv.page)).getViewport({ scale: 1 }), below = qs.filter(x => has(x) && sameCol(x, pv) && x.rect[1] >= pv.rect[3] - 5 && x !== pv).sort((a, b) => a.rect[1] - b.rect[1])[0];
+    const bot = below ? below.rect[1] : Math.min(pg.height - 40, pv.rect[3] + medH);
+    if (bot - pv.rect[3] >= 60) cand.push({ page: pv.page, rect: [pv.rect[0], pv.rect[3], pv.rect[2], bot] });
+  }
+  if (nx) {
+    const above = qs.filter(x => has(x) && sameCol(x, nx) && x.rect[3] <= nx.rect[1] + 5 && x !== nx).sort((a, b) => b.rect[3] - a.rect[3])[0];
+    const onPage = qs.filter(x => has(x) && x.page === nx.page).map(x => x.rect[1]), top = above ? above.rect[3] : Math.min.apply(null, onPage.concat([nx.rect[1]]));
+    if (nx.rect[1] - top >= 60) cand.push({ page: nx.page, rect: [nx.rect[0], top, nx.rect[2], nx.rect[1]] });
+  }
+  const ok = cand.filter(c => !qs.some(x => has(x) && x.page === c.page && Math.abs(x.rect[0] - c.rect[0]) < 40 && Math.min(x.rect[3], c.rect[3]) - Math.max(x.rect[1], c.rect[1]) > 30));      // 이미 있는 문항과 겹치는 자리는 뺀다
+  cand.length = 0; ok.forEach(c => cand.push(c));
+  if (!cand.length) return null;
+  cand.sort((a, b) => (b.rect[3] - b.rect[1]) - (a.rect[3] - a.rect[1]));
+  const c = cand[0];
+  return { num: n, page: c.page, rect: c.rect, text: '', written: false, top: c.rect[1], bottom: c.rect[3], x: c.rect[0], mr: c.rect[0] + 30, numRect: null, manual: true };
+}
 // 빠진 번호만 채우기: 서버에 올려 둔 시험지 PDF를 다시 읽어, 문제은행에 없는 번호의 문항만 잘라서 저장한다 (이미 있는 문항은 건드리지 않는다 → 중복 없음)
 async function fillMissing(exam, miss, msgEl, btnEl) {
   const say = m => { if (msgEl) msgEl.textContent = m; };
@@ -247,9 +271,14 @@ async function fillMissing(exam, miss, msgEl, btnEl) {
     let snap = null; try { snap = JSON.parse(localStorage.getItem('ac_redo_' + exam.id) || 'null'); } catch (e) {}
     if (!snap || !snap.q) { try { const sv = await callApi('getRedoUnits', { password: getTeacherPassword(), id: exam.id }); if (sv && sv.ok && sv.units && sv.units.q) snap = sv.units; } catch (e) {} }
     let fromSnap = 0;
-    const picks = [], notFound = [], skipped = [];
+    const picks = [], notFound = [], skipped = [], gapMade = [];
     for (const n of miss) {
-      const q = sc.questions.find(x => x.num === n); if (!q) { notFound.push(n); continue; }
+      let q = sc.questions.find(x => x.num === n);
+      if (!q) {      // 번호를 못 찾았어도, 앞·뒤 문항 위치로 빠진 칸을 짐작해서 그 자리를 이 문항으로 자른다 (2단 편집도 처리)
+        try { q = await gapQuestion(doc, sc.questions, n); } catch (e) { q = null; }
+        if (q) { sc.questions.push(q); gapMade.push(n); }
+      }
+      if (!q) { notFound.push(n); continue; }
       const tp = await BankCore.textPreviewQ(doc, q, 240);
       if (dupKey(tp).length >= 25 && keys.has(dupKey(tp))) { skipped.push(n); continue; }
       const nb = near(n), ex = sc.explanations && sc.explanations[n], sr = snap && snap.q && snap.q[n];
@@ -275,6 +304,8 @@ async function fillMissing(exam, miss, msgEl, btnEl) {
     BANK = null; delete SCAN[String(exam.id)]; if (saved) { markDone(exam.id); markOk(exam, true); }
     const rest = notFound.concat(skipped);
     say('✅ ' + saved + '문항을 채웠어요' + (notFound.length ? ' · PDF에서 못 찾은 번호: ' + notFound.join(', ') + '번' : '') + (skipped.length ? ' · 이미 같은 문항이 있어 건너뜀: ' + skipped.join(', ') + '번' : '') + (fromSnap ? '. 예전에 적어 둔 단원·소단원 ' + fromSnap + '개를 불러왔고, 나머지는 이웃 문항을 따라 넣었으니 소단원을 확인해 주세요' : '. 예전에 적어 둔 단원 기록이 없어서 이웃 문항의 단원을 따라 넣었어요 (소단원은 비어 있으니 확인해 주세요)') + '. 화면을 다시 불러와요...');
+    if (gapMade.length) say(msgEl.textContent + ' · ' + gapMade.join(', ') + '번은 앞뒤 문항 사이의 빈 곳을 문항으로 잘랐으니 그림이 맞는지 확인해 주세요.');
+    if (notFound.length) { say(msgEl.textContent + ' ⚠️ 앞뒤 문항이 다른 쪽·단에 걸쳐 있어 자동으로 자를 수 없었어요. 「통째로 다시 올리기」나 시험지 등록 화면의 「영역 조정」을 쓰세요.'); if (btnEl) btnEl.disabled = false; return; }      // 안내가 사라지지 않게 화면을 다시 불러오지 않는다
     setTimeout(() => inspect(exam.id), 1800);
   } catch (e) { say('⚠️ ' + (e.message || e)); if (btnEl) btnEl.disabled = false; }
 }
