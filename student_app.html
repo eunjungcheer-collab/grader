@@ -123,9 +123,9 @@ svg text{font-family:inherit;}
   <button data-t="wrong"><span class="ic">🔁</span>다시 풀기</button>
 </nav>
 
-<script src="js/config.js?v=202612020330"></script>
-<script src="js/api.js?v=202612020330"></script>
-<script src="js/common.js?v=202612020330"></script>
+<script src="js/config.js?v=202612032240"></script>
+<script src="js/api.js?v=202612032240"></script>
+<script src="js/common.js?v=202612032240"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -397,10 +397,15 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 function drawHome() {
   const n = DATA.pendingCount, R = DATA.records, W = DATA.weak || { repeatQ: [], weakUnits: [] };
   const last = R[0], seen = {}; R.forEach(r => { seen[r.examId] = 1; });
-  const wk = W.repeatQ.length || W.weakUnits.length;
+  const wkAll = W.repeatQ.length || W.weakUnits.length;
+  // 「알겠어요」를 누르면 같은 내용의 안내는 다시 안 뜬다 (새로 반복해서 틀리는 문제가 생기면 그때 다시 뜬다)
+  const wkSig = W.repeatQ.map(x => (x.examId || x.title || x.examTitle) + ':' + x.n).sort().join(',') + '|' + W.weakUnits.map(u => u.unit).sort().join(',');
+  const wkKey = 'stu_wk_ok_' + String(ME.name).replace(/\s+/g, '');
+  let wkOk = false; try { wkOk = localStorage.getItem(wkKey) === wkSig; } catch (e) {}
+  const wk = wkAll && !wkOk;
   let h = '<h2 style="margin:4px 0 2px;font-size:21px;">' + esc(DATA.display) + ' 학생, 환영해요 👋</h2>';
-  if (wk) h += '<div class="banner"><b>🔁 반복해서 틀리는 문제가 있어요</b><br>' + W.repeatQ.slice(0, 3).map(x => esc(x.title || x.examTitle) + ' ' + x.n + '번').join(', ') + (W.repeatQ.length ? ' · ' : '') + W.weakUnits.slice(0, 2).map(u => '「' + esc(u.unit) + '」 단원').join(', ') + '<br>「틀린 것 다시 풀기」에서 복습해 보세요.</div>';
-  const HW = (DATA.homework || []).slice(0, 6);
+  if (wk) h += '<div class="banner"><b>🔁 반복해서 틀리는 문제가 있어요</b><br>' + W.repeatQ.slice(0, 3).map(x => esc(x.title || x.examTitle) + ' ' + x.n + '번').join(', ') + (W.repeatQ.length ? ' · ' : '') + W.weakUnits.slice(0, 2).map(u => '「' + esc(u.unit) + '」 단원').join(', ') + '<br>「틀린 것 다시 풀기」에서 복습해 보세요.<div style="margin-top:8px;"><button type="button" class="btn sm" id="wk-ok">알겠어요</button></div></div>';
+  const HW = (DATA.homework || []).filter(x => !x.doneAt).slice(0, 6);      // 「했어요」를 누른 숙제는 목록에서 사라진다
   if (HW.length) {
     h += '<div class="card" style="margin:8px 0;"><div style="font-weight:800;margin-bottom:6px;">📚 숙제</div>' + HW.map(x => '<div class="hw" style="border-top:1px solid #eee;padding:8px 0;"><div class="muted" style="font-size:12px;">' + esc(x.date) + (x.bookLesson ? ' · ' + esc(x.bookLesson) : '') + (x.dueAt && !x.doneAt ? ' · <b style="color:var(--red);">마감 ' + esc(String(x.dueAt).slice(5, 10).replace('-', '/')) + '</b>' : '') + '</div><div style="white-space:pre-wrap;margin:3px 0 7px;' + (x.doneAt ? 'color:#888;text-decoration:line-through;' : '') + '">' + esc(x.homework) + '</div><button type="button" class="btn sm" data-hw="' + esc(x.id) + '" data-done="' + (x.doneAt ? '1' : '') + '">' + (x.doneAt ? '✅ 했어요 (취소)' : '했어요') + '</button></div>').join('') + '</div>';
   }
@@ -415,6 +420,7 @@ function drawHome() {
   if (RV && (RV.streak > 0 || RV.mastered > 0 || RV.okTotal > 0)) wsub += '<div style="margin-top:7px;">' + (RV.streak > 0 ? '<span class="streak">🔥 ' + RV.streak + '일 연속 복습</span>' : '') + (RV.okTotal ? '<span class="streak" style="background:#e8f5ee;border-color:var(--ok);color:#1b7a45;">누적 해결 ' + RV.okTotal + '</span>' : '') + (RV.mastered ? '<span class="streak" style="background:#fff7dc;border-color:#b8860b;color:#8a6508;">🏆 완전 해결 ' + RV.mastered + '</span>' : '') + '</div>';
   h += '<button type="button" class="big" data-go="wrong"><span class="bi">🔁</span><div style="flex:1;"><div class="bt">틀린 것 다시 풀기</div><div class="bs">' + wsub + '</div></div>' + wbadge + '</button>';
   $('t-home').innerHTML = h;
+  { const ok = $('wk-ok'); if (ok) ok.addEventListener('click', () => { try { localStorage.setItem(wkKey, wkSig); } catch (e) {} drawHome(); }); }
   $('t-home').querySelectorAll('[data-hw]').forEach(b => b.addEventListener('click', async () => {
     const id = b.dataset.hw, done = !b.dataset.done; b.disabled = true;
     try { const r = await callApi('homeworkDone', { name: ME.name, pin: ME.pin, id: id, done: done }); if (r.ok) { (DATA.homework || []).forEach(x => { if (x.id === id) x.doneAt = done ? new Date().toISOString() : ''; }); saveCache(); drawHome(); return; } } catch (e) {}
