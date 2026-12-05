@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>숙제 현황 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612032240">
+<link rel="stylesheet" href="css/style.css?v=202612051930">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,13 +20,13 @@
 <template id="page-content">
   <span class="backlink"><a href="index.html">← 홈으로</a></span>
   <h1>📚 숙제 현황</h1>
-  <p class="muted">알림장에서 학생 앱으로 올린 숙제를 날짜·내용별로 묶어 보여줘요. 학생이 「했어요」를 누르면 ✅로 바뀌어요. (30일 지난 숙제는 자동으로 지워져요)</p>
+  <p class="muted">알림장에서 학생 앱으로 올린 숙제를 날짜·내용별로 묶어 보여줘요. 학생이 앱에서 숙제를 열어 보면 👁(읽음), 「했어요」를 누르면 ✅(완료)로 바뀌어요. (30일 지난 숙제는 자동으로 지워져요)</p>
   <div id="sum" class="hint"></div>
   <div id="list" class="hint">불러오는 중...</div>
 </template>
-<script src="js/config.js?v=202612032240"></script>
-<script src="js/api.js?v=202612032240"></script>
-<script src="js/common.js?v=202612032240"></script>
+<script src="js/config.js?v=202612051930"></script>
+<script src="js/api.js?v=202612051930"></script>
+<script src="js/common.js?v=202612051930"></script>
 <script>
 requireLogin();
 renderHeader({});
@@ -40,14 +40,14 @@ async function load() {
     const groups = {};
     items.forEach(x => { const k = x.date + '|' + x.bookLesson + '|' + x.homework; (groups[k] = groups[k] || { date: x.date, bl: x.bookLesson, hw: x.homework, st: [] }).st.push(x); });
     const gl = Object.keys(groups).map(k => groups[k]).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
-    const today = gl.filter(g => g.date === gl[0].date), tot = today.reduce((n, g) => n + g.st.length, 0), dn = today.reduce((n, g) => n + g.st.filter(s => s.doneAt).length, 0);
-    $('sum').innerHTML = '<b>' + e(gl[0].date) + '</b> 숙제 · 올린 학생 <b>' + tot + '명</b> 중 <b style="color:#1b7a45;">' + dn + '명 완료</b>, <b style="color:#C1392B;">' + (tot - dn) + '명 아직</b>';
+    const today = gl.filter(g => g.date === gl[0].date), tot = today.reduce((n, g) => n + g.st.length, 0), dn = today.reduce((n, g) => n + g.st.filter(s => s.doneAt).length, 0), rdn = today.reduce((n, g) => n + g.st.filter(s => !s.doneAt && s.readAt).length, 0);
+    $('sum').innerHTML = '<b>' + e(gl[0].date) + '</b> 숙제 · 올린 학생 <b>' + tot + '명</b> 중 <b style="color:#1b7a45;">' + dn + '명 완료</b>, <b style="color:#b45309;">' + rdn + '명 읽기만 함</b>, <b style="color:#C1392B;">' + (tot - dn - rdn) + '명 아직 안 읽음</b>  · <a href="student_status.html">학생별 한눈에 보기 →</a>';
     let lastDay = '', h = '';
     gl.forEach(g => {
       if (g.date !== lastDay) { h += '<div class="day">' + e(g.date) + '</div>'; lastDay = g.date; }
-      const nd = g.st.filter(s => !s.doneAt), dd = g.st.filter(s => s.doneAt);
+      const nd = g.st.filter(s => !s.doneAt && !s.readAt), rd = g.st.filter(s => !s.doneAt && s.readAt), dd = g.st.filter(s => s.doneAt);
       h += '<div class="card hwc"><div class="muted" style="font-size:12px;">' + e(g.bl || '') + '</div><div style="white-space:pre-wrap;margin:3px 0 8px;">' + e(g.hw) + '</div>'
-        + nd.map(s => '<span class="pill no">⬜ ' + e(s.name) + '</span>').join('') + dd.map(s => '<span class="pill ok">✅ ' + e(s.name) + '</span>').join('') + '</div>';
+        + nd.map(s => '<span class="pill no">⬜ ' + e(s.name) + ' <small>안 읽음</small></span>').join('') + rd.map(s => '<span class="pill" style="background:#FFF3E0;color:#b45309;">👁 ' + e(s.name) + ' <small>읽음</small></span>').join('') + dd.map(s => '<span class="pill ok">✅ ' + e(s.name) + ' <small>완료</small></span>').join('') + '</div>';
     });
     $('list').innerHTML = h;
   } catch (err) { $('list').innerHTML = '<span style="color:#C1392B;">' + e(err.message) + ' (Apps Script를 새 버전으로 배포했는지 확인하세요)</span>'; }

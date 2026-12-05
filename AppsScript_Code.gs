@@ -225,6 +225,7 @@ function handle_(e) {
       case 'updateExamTitle': result = actionUpdateExamTitle_(params); break;
       case 'addHomework': result = actionAddHomework_(params); break;
       case 'homeworkDone': result = actionStuHomeworkDone_(params); break;
+      case 'homeworkSeen': result = actionStuHomeworkSeen_(params); break;
       case 'listHomework': result = actionListHomework_(params); break;
       case 'purgeHomework': result = actionPurgeHomework_(params); break;
       case 'duplicateExam': result = actionDuplicateExam_(params); break;
@@ -3490,7 +3491,7 @@ function actionRestoreTrash_(p) {
 
 // ────────────── 숙제 (알림장 앱 → 학생 앱) ──────────────
 // 알림장 앱에서 「카톡/문자로 공유할 내용 복사」를 누를 때 같은 내용이 학생 앱 숙제란에도 올라오고 푸시 알림이 가요.
-const HW_HEADERS = ['id', 'studentName', 'createdAt', 'date', 'bookLesson', 'homework', 'text', 'doneAt', 'pushedAt', 'dueAt', 'remindAt', 'remindedAt'];
+const HW_HEADERS = ['id', 'studentName', 'createdAt', 'date', 'bookLesson', 'homework', 'text', 'doneAt', 'pushedAt', 'dueAt', 'remindAt', 'remindedAt', 'readAt'];
 function hwSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName('Homework');
@@ -3508,7 +3509,7 @@ function hwItemsFor_(key) {
     sh.getRange(2, 1, last - 1, HW_HEADERS.length).getValues().forEach(function (r) {
       if (nameKey_(r[1]) !== key) return;
       if (new Date(r[2]).getTime() < cut) return;
-      out.push({ id: String(r[0]), date: hwStr_(r[3]), bookLesson: hwStr_(r[4]), homework: String(r[5]), text: String(r[6]), doneAt: hwStr_(r[7], "yyyy-MM-dd'T'HH:mm:ss"), dueAt: hwStr_(r[9], "yyyy-MM-dd'T'HH:mm:ss") });
+      out.push({ id: String(r[0]), date: hwStr_(r[3]), bookLesson: hwStr_(r[4]), homework: String(r[5]), text: String(r[6]), doneAt: hwStr_(r[7], "yyyy-MM-dd'T'HH:mm:ss"), dueAt: hwStr_(r[9], "yyyy-MM-dd'T'HH:mm:ss"), readAt: hwStr_(r[12], "yyyy-MM-dd'T'HH:mm:ss") });
     });
     out.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     return out.slice(0, 30);
@@ -3555,12 +3556,21 @@ function actionAddHomework_(p) {
     }
     const dueIso = hwIso_(p.dueAt), remIso = hwIso_(p.remindAt) || (dueIso ? hwDefaultRemind_(dueIso) : '');
     if (row) { isNew = false; if (changed) { sh.getRange(row, 6, 1, 4).setValues([[hw, text, '', '']]); sh.getRange(row, 10, 1, 3).setValues([[dueIso, remIso, '']]); } else { sh.getRange(row, 7).setValue(text); if (dueIso) sh.getRange(row, 10, 1, 2).setValues([[dueIso, remIso]]); } }
-    else sh.appendRow([Utilities.getUuid().slice(0, 12), name, new Date().toISOString(), today, bl, hw, text, '', '', dueIso, remIso, '']);
+    else sh.appendRow([Utilities.getUuid().slice(0, 12), name, new Date().toISOString(), today, bl, hw, text, '', '', dueIso, remIso, '', '']);
     hwPurgeOld_(sh);
   } finally { try { SpreadsheetApp.flush(); } catch (e) {} lock.releaseLock(); }
   let pushed = false;
   if (isNew || changed) { try { pushed = pushToStudent_(name, '📚 오늘 숙제가 올라왔어요', (bl ? bl + ' · ' : '') + hw.replace(/\s+/g, ' ').slice(0, 90)); } catch (e) {} }
   return { ok: true, isNew: isNew, pushed: pushed, registered: !!stuFind_(name) };
+}
+// 학생 앱 홈에서 숙제가 화면에 보였을 때 「읽음」으로 기록 (처음 본 시각만 남긴다)
+function actionStuHomeworkSeen_(p) {
+  const a = stuAuth_(p); if (!a.ok) return a;
+  const ids = {}; (Array.isArray(p.ids) ? p.ids : []).slice(0, 40).forEach(function (x) { ids[String(x)] = 1; });
+  const sh = hwSheet_(), last = sh.getLastRow(); if (last < 2) return { ok: true, marked: 0 };
+  const vals = sh.getRange(2, 1, last - 1, HW_HEADERS.length).getValues(), key = nameKey_(a.display), now = new Date().toISOString(); let n = 0;
+  for (let i = 0; i < vals.length; i++) if (ids[String(vals[i][0])] && nameKey_(vals[i][1]) === key && !vals[i][12]) { sh.getRange(i + 2, 13).setValue(now); n++; }
+  return { ok: true, marked: n };
 }
 function actionStuHomeworkDone_(p) {
   const a = stuAuth_(p); if (!a.ok) return a;
@@ -3596,7 +3606,7 @@ function actionListHomework_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   const sh = hwSheet_(), last = sh.getLastRow(); if (last < 2) return { ok: true, items: [] };
   const cut = Date.now() - 14 * 86400000, out = [];
-  sh.getRange(2, 1, last - 1, HW_HEADERS.length).getValues().forEach(function (r) { if (new Date(r[2]).getTime() >= cut) out.push({ name: String(r[1]), date: hwStr_(r[3]), bookLesson: hwStr_(r[4]), homework: String(r[5]), doneAt: hwStr_(r[7]), dueAt: hwStr_(r[9], "yyyy-MM-dd'T'HH:mm:ss") }); });
+  sh.getRange(2, 1, last - 1, HW_HEADERS.length).getValues().forEach(function (r) { if (new Date(r[2]).getTime() >= cut) out.push({ name: String(r[1]), date: hwStr_(r[3]), bookLesson: hwStr_(r[4]), homework: String(r[5]), doneAt: hwStr_(r[7]), dueAt: hwStr_(r[9], "yyyy-MM-dd'T'HH:mm:ss"), readAt: hwStr_(r[12], "yyyy-MM-dd'T'HH:mm:ss") }); });
   out.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   return { ok: true, items: out.slice(0, 300) };
 }

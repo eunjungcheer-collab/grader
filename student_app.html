@@ -123,9 +123,9 @@ svg text{font-family:inherit;}
   <button data-t="wrong"><span class="ic">🔁</span>다시 풀기</button>
 </nav>
 
-<script src="js/config.js?v=202612032240"></script>
-<script src="js/api.js?v=202612032240"></script>
-<script src="js/common.js?v=202612032240"></script>
+<script src="js/config.js?v=202612051930"></script>
+<script src="js/api.js?v=202612051930"></script>
+<script src="js/common.js?v=202612051930"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -420,6 +420,8 @@ function drawHome() {
   if (RV && (RV.streak > 0 || RV.mastered > 0 || RV.okTotal > 0)) wsub += '<div style="margin-top:7px;">' + (RV.streak > 0 ? '<span class="streak">🔥 ' + RV.streak + '일 연속 복습</span>' : '') + (RV.okTotal ? '<span class="streak" style="background:#e8f5ee;border-color:var(--ok);color:#1b7a45;">누적 해결 ' + RV.okTotal + '</span>' : '') + (RV.mastered ? '<span class="streak" style="background:#fff7dc;border-color:#b8860b;color:#8a6508;">🏆 완전 해결 ' + RV.mastered + '</span>' : '') + '</div>';
   h += '<button type="button" class="big" data-go="wrong"><span class="bi">🔁</span><div style="flex:1;"><div class="bt">틀린 것 다시 풀기</div><div class="bs">' + wsub + '</div></div>' + wbadge + '</button>';
   $('t-home').innerHTML = h;
+  { const unseen = HW.filter(x => !x.readAt && !x.doneAt && !x._seenSent);      // 숙제가 화면에 보이면 선생님이 「읽음」을 볼 수 있게 서버에 알린다
+    if (unseen.length) { unseen.forEach(x => { x._seenSent = 1; }); callApi('homeworkSeen', { name: ME.name, pin: ME.pin, ids: unseen.map(x => x.id) }).then(r => { if (r && r.ok) { unseen.forEach(x => { x.readAt = new Date().toISOString(); }); saveCache(); } else unseen.forEach(x => { x._seenSent = 0; }); }).catch(() => { unseen.forEach(x => { x._seenSent = 0; }); }); } }
   { const ok = $('wk-ok'); if (ok) ok.addEventListener('click', () => { try { localStorage.setItem(wkKey, wkSig); } catch (e) {} drawHome(); }); }
   $('t-home').querySelectorAll('[data-hw]').forEach(b => b.addEventListener('click', async () => {
     const id = b.dataset.hw, done = !b.dataset.done; b.disabled = true;

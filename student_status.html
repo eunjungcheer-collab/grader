@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0B1F5C">
+<title>학생별 현황 - 자동 채점 시스템</title>
+<link rel="stylesheet" href="css/style.css?v=202612051930">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:14px;background:#fff;}
+.tbl th,.tbl td{border:1px solid var(--line);padding:8px 8px;text-align:center;vertical-align:middle;}
+.tbl th{background:#EEF2FF;position:sticky;top:0;}
+.tbl td.nm{font-weight:800;text-align:left;white-space:nowrap;}
+.tg{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:800;background:#EEF2FF;color:var(--point);white-space:nowrap;}
+.tg.r{background:#FBEAE7;color:#C1392B;}.tg.g{background:#e8f5ee;color:#1b7a45;}.tg.y{background:#fff3e0;color:#b45309;}
+.wrap{overflow-x:auto;}
+.pb{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px;min-width:70px;}
+.pb i{display:block;height:100%;background:#1b9a5a;}
+</style>
+</head>
+<body>
+<template id="page-content">
+  <span class="backlink"><a href="index.html">← 홈으로</a></span>
+  <h1>👥 학생별 현황</h1>
+  <p class="muted">학생마다 <b>가장 최근 숙제를 읽었는지·했는지</b>와 <b>틀린 문제 복습 현황</b>을 한 표로 보여 줘요. 칸 제목을 누르면 그 기준으로 정렬돼요.</p>
+  <div id="sum" class="hint"></div>
+  <div class="wrap"><table class="tbl" id="tbl"><thead><tr>
+    <th data-k="name">학생</th><th data-k="hw">최근 숙제</th><th data-k="hws">읽음·완료</th><th data-k="left">남은 복습</th><th data-k="pct">해결률</th><th data-k="idle">마지막 복습</th><th data-k="streak">연속</th>
+  </tr></thead><tbody id="body"><tr><td colspan="7" class="hint">불러오는 중...</td></tr></tbody></table></div>
+</template>
+<script src="js/config.js?v=202612051930"></script>
+<script src="js/api.js?v=202612051930"></script>
+<script src="js/common.js?v=202612051930"></script>
+<script>
+requireLogin();
+renderHeader({});
+const $ = id => document.getElementById(id), e = escapeHtml, nk = t => String(t || '').replace(/\s+/g, '');
+let ROWS = [], sortK = 'hws', sortDir = 1;
+function fmt(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+async function load() {
+  try {
+    const [h, r] = await Promise.all([callApi('listHomework', { password: getTeacherPassword() }), callApi('reviewReport', { password: getTeacherPassword() })]);
+    if (!h.ok) throw new Error(h.error || '숙제를 불러오지 못했어요'); if (!r.ok) throw new Error(r.error || '복습 현황을 불러오지 못했어요');
+    const byName = {};
+    (h.items || []).forEach(x => { const k = nk(x.name); (byName[k] = byName[k] || { name: x.name, hw: [] }).hw.push(x); });
+    const rv = {}; (r.rows || []).forEach(x => { rv[nk(x.name)] = x; (byName[nk(x.name)] = byName[nk(x.name)] || { name: x.name, hw: [] }); });
+    ROWS = Object.keys(byName).map(k => {
+      const b = byName[k], latest = b.hw.slice().sort((a, c) => a.date < c.date ? 1 : a.date > c.date ? -1 : 0)[0], day = latest ? latest.date : '';
+      const sameDay = b.hw.filter(x => x.date === day), v = rv[k] || null;
+      const st = !sameDay.length ? -1 : sameDay.every(x => x.doneAt) ? 3 : sameDay.some(x => x.doneAt) ? 2 : sameDay.some(x => x.readAt) ? 1 : 0;
+      const left = v ? v.todo + v.due : 0, done = v ? v.solved + v.mastered : 0;
+      return { name: b.name, day: day, hwTxt: sameDay.map(x => (x.bookLesson ? x.bookLesson + ' ' : '') + String(x.homework).replace(/\s+/g, ' ').slice(0, 40)).join(' / '), st: st, readAt: sameDay.map(x => x.readAt).filter(Boolean).sort()[0] || '', doneAt: sameDay.map(x => x.doneAt).filter(Boolean).sort().slice(-1)[0] || '', v: v, left: left, pct: v && v.total ? Math.round(done / v.total * 100) : -1, idle: v ? (v.idleDays == null ? 999 : v.idleDays) : -1, streak: v ? v.streak : 0 };
+    });
+    draw();
+  } catch (err) { $('body').innerHTML = '<tr><td colspan="7" style="color:#C1392B;text-align:left;">' + e(err.message) + ' (Apps Script를 새 버전으로 배포했는지 확인하세요)</td></tr>'; }
+}
+function draw() {
+  const key = { name: x => x.name, hw: x => x.day, hws: x => x.st, left: x => x.left, pct: x => x.pct, idle: x => x.idle, streak: x => x.streak }[sortK];
+  const rows = ROWS.slice().sort((a, b) => { const A = key(a), B = key(b); return (A < B ? -1 : A > B ? 1 : 0) * sortDir || a.name.localeCompare(b.name); });
+  const unread = ROWS.filter(x => x.st === 0).length, lazy = ROWS.filter(x => x.left > 0 && x.idle >= 3).length;
+  $('sum').innerHTML = (unread ? '<b style="color:#C1392B;">최근 숙제를 아직 안 읽은 학생 ' + unread + '명</b>' : '최근 숙제를 모두 읽었어요') + ' · ' + (lazy ? '<b style="color:#C1392B;">3일 이상 복습 안 한 학생 ' + lazy + '명</b>' : '복습이 밀린 학생은 없어요');
+  $('body').innerHTML = rows.map(x => {
+    const hs = x.st === -1 ? '<span class="tg">숙제 없음</span>' : x.st === 3 ? '<span class="tg g">✅ 완료</span>' + (x.doneAt ? '<div class="hint" style="margin:2px 0 0;">' + e(fmt(x.doneAt)) + '</div>' : '') : x.st === 2 ? '<span class="tg y">일부 완료</span>' : x.st === 1 ? '<span class="tg y">👁 읽음</span><div class="hint" style="margin:2px 0 0;">' + e(fmt(x.readAt)) + '</div>' : '<span class="tg r">⬜ 안 읽음</span>';
+    const lz = x.left > 0 && x.idle >= 3;
+    return '<tr><td class="nm">' + e(x.name) + '</td><td style="text-align:left;font-size:13px;">' + (x.day ? '<span class="hint" style="margin:0;">' + e(x.day) + '</span><br>' + e(x.hwTxt) : '<span class="hint">-</span>') + '</td><td>' + hs + '</td>'
+      + '<td>' + (x.v ? (x.left ? '<span class="tg' + (lz ? ' r' : '') + '">' + x.left + '문제</span>' : '<span class="tg g">모두 해결 🎉</span>') : '<span class="hint">-</span>') + '</td>'
+      + '<td>' + (x.pct >= 0 ? x.pct + '%<div class="pb"><i style="width:' + x.pct + '%"></i></div>' : '<span class="hint">-</span>') + '</td>'
+      + '<td>' + (x.idle < 0 ? '<span class="hint">-</span>' : '<span class="tg' + (lz ? ' r' : '') + '">' + (x.idle === 999 ? '아직 안 함' : x.idle === 0 ? '오늘' : x.idle + '일 전') + '</span>') + '</td>'
+      + '<td>' + (x.streak ? '<span class="tg y">🔥 ' + x.streak + '일</span>' : '<span class="hint">-</span>') + '</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="hint">표시할 학생이 없어요.</td></tr>';
+}
+document.querySelectorAll('#tbl th').forEach(th => th.addEventListener('click', () => { const k = th.dataset.k; if (sortK === k) sortDir = -sortDir; else { sortK = k; sortDir = (k === 'name' || k === 'hws') ? 1 : -1; } draw(); }));
+load();
+</script>
+</body>
+</html>
