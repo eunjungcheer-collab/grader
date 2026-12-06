@@ -873,6 +873,15 @@ function paintAnswerCell(inp) {
   inp.classList.toggle('bad', !ANS_CELL_OK.test(v));
   inp.classList.toggle('sub', v === '-');
 }
+// 정답을 칠 때 방금 친 번호·답을 화면 가운데에 크게 빨간 글씨로 잠깐 보여 준다 (칸이 작아서 헷갈리지 않게)
+function agBigEcho(label, val) {
+  try {
+    let el = document.getElementById('ag-echo');
+    if (!el) { el = document.createElement('div'); el.id = 'ag-echo'; el.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:100000;pointer-events:none;background:rgba(255,255,255,.92);border:4px solid #DC2626;border-radius:20px;padding:10px 34px;color:#DC2626;font-weight:900;text-align:center;line-height:1.1;box-shadow:0 8px 30px rgba(0,0,0,.35);transition:opacity .25s;'; document.body.appendChild(el); }
+    el.innerHTML = '<div style="font-size:26px;">' + label + '번</div><div style="font-size:96px;">' + (val === '' ? '·' : String(val).replace(/[<>&]/g, '')) + '</div>';
+    el.style.opacity = '1'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 1300);
+  } catch (e) {}
+}
 function buildAnswerGrid(box, answers, onChange, hk) {
   box.classList.add('ag');
   box.innerHTML = '';
@@ -893,7 +902,7 @@ function buildAnswerGrid(box, answers, onChange, hk) {
     cell.innerHTML = '<span class="ag-n"' + (eI >= 0 ? ' title="서술형 ' + (eI + 1) + '번 (시험지 ' + (i + 1) + '번)" style="color:#B45309; font-weight:800;"' : '') + '>' + (eI >= 0 ? '서' + (eI + 1) : (i + 1)) + '</span><input type="text" class="ag-in" value="' + escapeHtml(a) + '" maxlength="12" inputmode="text"><span class="ag-btns"><button type="button" class="ag-b ag-b-sub" tabindex="-1" title="주관식">주</button><button type="button" class="ag-b ag-b-mul" tabindex="-1" title="복수정답">복</button>' + (hk ? '<button type="button" class="ag-b ag-b-pick" tabindex="-1" title="서술형 답안 영역 선택 (정답·해설 쪽에서 이 문항의 답안 부분을 골라요)">답</button><button type="button" class="ag-b ag-b-crop" tabindex="-1" title="이 문항의 문제 영역 조정">영</button>' + (hk.essay ? '<button type="button" class="ag-b ag-b-es" tabindex="-1" title="서술형으로 표시 (켜면 「서술형 N번」으로 불러요)">서</button>' : '') : '') + '</span>';
     const inp = cell.querySelector('input'); paintAnswerCell(inp); cells.push(inp);
     if (/^[1-9]{2,}|\//.test(inp.value)) setM(inp, true);
-    const commit = () => { answers[i] = inp.value.trim(); paintAnswerCell(inp); if (onChange) onChange(answers); };
+    const commit = () => { answers[i] = inp.value.trim(); paintAnswerCell(inp); agBigEcho(eI >= 0 ? '서' + (eI + 1) : (i + 1), inp.value.trim()); if (onChange) onChange(answers); };
     inp._ag = { commit: commit, next: () => goto_(i, 1), idx: i };
     const bs = cell.querySelector('.ag-b-sub'), bm = cell.querySelector('.ag-b-mul');
     if (hk) { const bp = cell.querySelector('.ag-b-pick'), bc = cell.querySelector('.ag-b-crop'); [bp, bc].forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); bp.addEventListener('click', () => hk.pick(i + 1)); bc.addEventListener('click', () => hk.crop(i + 1));
