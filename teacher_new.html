@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612070100">
+<link rel="stylesheet" href="css/style.css?v=202612072200">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612070100"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612070100"></script>
-<script src="js/printpdf.js?v=202612070100"></script>
-<script src="js/vendor/pdf.min.js?v=202612070100"></script>
-<script src="js/config.js?v=202612070100"></script>
-<script src="js/api.js?v=202612070100"></script>
-<script src="js/common.js?v=202612070100"></script>
-<script src="js/ocr.js?v=202612070100"></script>
-<script src="js/bankcore.js?v=202612070100"></script>
-<script src="js/pdfui.js?v=202612070100"></script>
-<script src="js/pdfview.js?v=202612070100"></script>
+<script src="js/vendor/qrcode.min.js?v=202612072200"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612072200"></script>
+<script src="js/printpdf.js?v=202612072200"></script>
+<script src="js/vendor/pdf.min.js?v=202612072200"></script>
+<script src="js/config.js?v=202612072200"></script>
+<script src="js/api.js?v=202612072200"></script>
+<script src="js/common.js?v=202612072200"></script>
+<script src="js/ocr.js?v=202612072200"></script>
+<script src="js/bankcore.js?v=202612072200"></script>
+<script src="js/pdfui.js?v=202612072200"></script>
+<script src="js/pdfview.js?v=202612072200"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -767,7 +767,7 @@ async function findDupExamRun(answers) {
       const ta = (d.answers || []).map(x => String(x && x.answer !== undefined ? x.answer : x).trim());
       let eq = 0; ta.forEach((x, q) => { if (x && x === String(answers[q] || '').trim()) eq++; });
       const ansSame = !theirs.length && answers.length >= 10 && ta.length === answers.length && eq / answers.length >= 0.85;
-      if ((textSame || ansSame) && !dupOf) dupOf = { title: c.title, hit: hit, n: Math.min(theirs.length, mySet.size) || answers.length };
+      if ((textSame || ansSame) && !dupOf) dupOf = { id: c.id, title: c.title, hit: hit, n: Math.min(theirs.length, mySet.size) || answers.length };
     }
   }));
   window._dupStat = stat;
@@ -1137,7 +1137,7 @@ async function registerHeld(x, btn, msg, R) {      // 등록하는 동안 화면
     await registerHeld0(x, btn, msg, R);
     if (!x.pending) { try { busyMsg('✅ 「' + x.title + '」 등록 완료!'); } catch (e) {} await new Promise(r => setTimeout(r, 1500)); }      // 완료도 화면 가운데에 잠깐 크게 보여 준다
   } finally { busyEnd(); }
-  if (x.pending && msg.textContent) alert('등록되지 않았어요.\n' + msg.textContent);
+  if (x.pending && msg.textContent) alert('등록되지 않았어요.\n' + (msg.firstChild ? msg.firstChild.textContent : msg.textContent) + (msg.querySelector('.rp-do') ? '\n\n아래의 「기존 시험지를 이 시험지로 대체」 버튼으로 바꿀 수도 있어요.' : ''));
 }
 async function registerHeld0(x, btn, msg, R, quiet) {
   if (x.answers.some(a => !ANS_CELL_OK.test(a))) { msg.textContent = '⚠️ 빈 칸·빨간 칸을 고쳐 주세요 (주관식은 -)'; return; }
@@ -1166,6 +1166,16 @@ async function registerHeld0(x, btn, msg, R, quiet) {
       persistReview(R); if (!quiet) { showAutoReview(R); window.scrollTo(0, y); } return;
     }
     msg.textContent = d.type === 'skip' ? '⏭ 등록하지 않았어요: ' + d.note + ' (이름을 바꾼 뒤 다시 OK)' : '⚠️ ' + (d.msg || '등록 실패'); try { w.__auto = false; } catch (e) {} btn.disabled = false;
+    if (d.type === 'skip' && d.dup && d.dup.id && !quiet) {      // 같은 시험지가 이미 있을 때: 기존 것을 이 시험지로 바꾸거나, 이름만 바꿔서 따로 등록할 수 있게 한다
+      const bx = document.createElement('div'); bx.style.cssText = 'margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;';
+      bx.innerHTML = '<button type="button" class="btn rp-do" style="padding:4px 10px;">🔁 기존 「' + escapeHtml(d.dup.title) + '」를 이 시험지로 대체</button><span class="hint" style="margin:0; flex-basis:100%;">대체하면 QR·제출 기록·단원 연결은 그대로 두고 PDF·정답·문항만 새것으로 바뀌어요. 따로 두려면 위 이름을 바꾼 뒤 다시 OK를 누르세요.</span>';
+      msg.appendChild(bx);
+      bx.querySelector('.rp-do').addEventListener('click', async () => {
+        if (!confirm('기존 「' + d.dup.title + '」를 이 시험지로 대체할까요?\nQR·제출 기록은 그대로이고, PDF와 정답이 새것으로 바뀌어요. (예전 PDF는 휴지통으로 가요)')) return;
+        try { w.__forceReplace = String(d.dup.id); } catch (e) {}
+        await registerHeld(x, btn, msg, R);
+      });
+    }
   } catch (err) { msg.textContent = '⚠️ ' + err.message; btn.disabled = false; }
 }
 // 문항 영역 직접 조정 (OK 대기 시험지): 쪽 그림 위에서 문항 칸의 가장자리를 끌어서 옮기고, 다른 단·다른 쪽으로 이어지는 부분은 「이어지는 부분 추가」로 따로 그려서 붙인다
@@ -1994,8 +2004,8 @@ async function skipToNext(note) {
   if (fileQueue.length) { const nx = fileQueue.shift(); $('submit-btn').disabled = false; window.scrollTo(0, 0); await loadExamFile(nx.file, nx.ans); }
   else { alert('마지막 시험지까지 확인했어요.' + (queueDoneIds.length ? ' ' + queueDoneIds.length + '개를 등록했고 ' : ' ') + queueSkipped.length + '개는 건너뛰었어요 (중복이거나 정답·대단원이 비어 있어요):\n' + queueSkipped.join('\n')); location.href = 'teacher_list.html'; }
 }
-async function autoSkip(note) {
-  if (IS_CHILD) { childReport({ type: 'skip', note: note }); return; }
+async function autoSkip(note, dup) {
+  if (IS_CHILD) { childReport({ type: 'skip', note: note, dup: dup || null }); return; }
   queueSkipped.push(note); hideSpinner();
   if (fileQueue.length) { const nx = fileQueue.shift(); $('submit-btn').disabled = false; window.scrollTo(0, 0); await loadExamFile(nx.file, nx.ans); }
   else await autoFinishQueue();
@@ -2744,8 +2754,8 @@ $('new-exam-form').addEventListener('submit', async function (e) {
   try { if (answerInputs.length && answerInputs.every(i => i.value)) findDupExam(answerInputs.map(i => i.value)).catch(() => {}); } catch (e) {}      // 내용 중복 비교를 미리 시작해 이름 비교와 같이 진행한다 (결과는 아래에서 그대로 이어 받는다)
   try {                                                   // 같은 이름의 시험지가 이미 있으면 한 번 더 물어본다
     const ex = await callApi('listExams', { password: getTeacherPassword() });
-    const same = ex && ex.ok ? (ex.exams || []).filter(x => String(x.title).trim() === title).length : 0;
-    if (same && window.__auto) { await autoSkip(title + ' (같은 이름이 이미 있어요)'); return; }
+    const sameL = ex && ex.ok ? (ex.exams || []).filter(x => String(x.title).trim() === title) : [], same = sameL.length;
+    if (same && window.__auto && !window.__forceReplace) { await autoSkip(title + ' (같은 이름이 이미 있어요)', { id: sameL[0].id, title: title }); return; }
     if (same && !REPLACE_ID && !confirm('"' + title + '" 이름의 시험지가 이미 ' + same + '개 있어요.\n같은 PDF를 또 올리는 거라면 중복이에요. 그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
   } catch (e) {}
   const answers = answerInputs.map(i => i.value);
@@ -2779,13 +2789,13 @@ $('new-exam-form').addEventListener('submit', async function (e) {
     showSpinner('이미 등록된 시험지와 비교하는 중...');
     const dupOf = await findDupExam(answers);
     hideSpinner();
-    if (dupOf && window.__auto) { await autoSkip(title + ' (「' + dupOf.title + '」와 내용이 같아요)'); return; }
+    if (dupOf && window.__auto && !window.__forceReplace) { await autoSkip(title + ' (「' + dupOf.title + '」와 내용이 같아요)', { id: dupOf.id, title: dupOf.title }); return; }
     if (dupOf && !REPLACE_ID && !confirm('이미 등록된 「' + dupOf.title + '」와 내용이 같은 시험지예요' + (dupOf.hit ? ' (문항 ' + dupOf.hit + '/' + dupOf.n + '개 일치)' : ' (정답이 모두 같아요)') + '.\n제목만 다르게 또 올리는 거라면 중복이에요.\n\n그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
   } catch (e) { hideSpinner(); console.warn('중복 비교 실패', e); }
   $('submit-btn').disabled = true;
   showSpinner('QR 만들고 PDF에 찍는 중...');
   try {
-    const replacing = (REPLACE_ID && queueTotal <= 1 && !window.__auto) ? REPLACE_ID : '';
+    const replacing = window.__forceReplace || ((REPLACE_ID && queueTotal <= 1 && !window.__auto) ? REPLACE_ID : '');
     const examId = replacing || genExamId();
     const merged0 = await buildStudentBytes(title, examId);
     mark('stampDone');
