@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612072200">
+<link rel="stylesheet" href="css/style.css?v=202612080010">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612072200"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612072200"></script>
-<script src="js/printpdf.js?v=202612072200"></script>
-<script src="js/vendor/pdf.min.js?v=202612072200"></script>
-<script src="js/config.js?v=202612072200"></script>
-<script src="js/api.js?v=202612072200"></script>
-<script src="js/common.js?v=202612072200"></script>
-<script src="js/ocr.js?v=202612072200"></script>
-<script src="js/bankcore.js?v=202612072200"></script>
-<script src="js/pdfui.js?v=202612072200"></script>
-<script src="js/pdfview.js?v=202612072200"></script>
+<script src="js/vendor/qrcode.min.js?v=202612080010"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612080010"></script>
+<script src="js/printpdf.js?v=202612080010"></script>
+<script src="js/vendor/pdf.min.js?v=202612080010"></script>
+<script src="js/config.js?v=202612080010"></script>
+<script src="js/api.js?v=202612080010"></script>
+<script src="js/common.js?v=202612080010"></script>
+<script src="js/ocr.js?v=202612080010"></script>
+<script src="js/bankcore.js?v=202612080010"></script>
+<script src="js/pdfui.js?v=202612080010"></script>
+<script src="js/pdfview.js?v=202612080010"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1284,7 +1284,7 @@ async function pushCropToServer(x, ctx, nums, say) {
         const r0 = await callApi('saveQuestions', { password: getTeacherPassword(), questions: [rec] });
         if (!r0 || !r0.ok) throw new Error((r0 && r0.error) || '저장 실패');
         x.bankIds = x.bankIds || {}; x.bankIds[n] = rec.id; (x.qinfo || []).forEach(o => { if (o.n === n) { o.missing = false; o.unit = nb.unit || ''; o.grade = nb.grade || ''; } });
-        regSave('q', x.id, n, { rect: q.rect, extra: q.extra || [] }); ok++; try { document.querySelectorAll('.rv-crop[data-n="' + n + '"]').forEach(b => { b.textContent = '✅ 문제은행에 추가됨 (화면을 새로 열면 단원 칸이 생겨요)'; b.disabled = true; }); } catch (e) {}
+        regSave('q', x.id, n, { rect: q.rect, extra: q.extra || [] }); ok++; try { document.querySelectorAll('.rv-crop[data-n="' + n + '"]').forEach(b => { b.textContent = '✅ 문제은행에 추가됨'; b.disabled = true; const wrap = b.parentElement, rowEl = wrap && wrap.parentElement; if (rowEl && !rowEl.querySelector('.rv-q')) { const du = c0.toDataURL('image/jpeg', 0.8); x.qthumb = x.qthumb || {}; x.qthumb[n] = du; const im = document.createElement('img'); im.className = 'rv-q'; im.dataset.n = n; im.src = du; im.alt = n + '번 문제'; im.style.cssText = 'width:min(300px,100%); border:1px solid var(--line); border-radius:6px; cursor:zoom-in;'; im.onclick = () => { im.style.width = im.style.width === '100%' ? 'min(300px,100%)' : '100%'; }; wrap.insertAdjacentElement('afterend', im); const hn = wrap.querySelector('.hint'); if (hn) hn.textContent = '문제 그림이 저장됐어요 · 오른쪽에서 단원·소단원을 고르세요'; } }); } catch (e) {}
       } catch (e) { fail.push(n + '번(' + (e.message || '새 문항 저장 실패') + ')'); }
       continue;
     }
