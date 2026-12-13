@@ -1432,7 +1432,8 @@ function actionSetFeedback_(p) {
     if (String(sheet.getRange(1, 13).getValue()) !== 'feedback') { sheet.getRange(1, 13).setValue('feedback'); sheet.getRange(1, 14).setValue('feedbackAt'); }
     const now = new Date().toISOString();
     items.forEach(function (it) {
-      const row = fixRow_(sheet, String(it.examId), it.studentName, it.submittedAt);
+      let row = fixRow_(sheet, String(it.examId), it.studentName, it.submittedAt);
+      if (!row) { const ln = sheet.getLastRow(); if (ln >= 2) { const d = sheet.getRange(2, 1, ln - 1, 2).getValues(); for (let q = d.length - 1; q >= 0; q--) if (String(d[q][0]) === String(it.examId) && nameKey_(d[q][1]) === nameKey_(it.studentName)) { row = q + 2; break; } } }
       if (!row) { miss++; return; }
       const t = String(it.text === undefined || it.text === null ? '' : it.text).replace(/\s+/g, ' ').trim().slice(0, 200);
       sheet.getRange(row, 13, 1, 2).setValues([[t, t ? now : '']]); n++;
@@ -2073,8 +2074,11 @@ function actionListAssignments_(p) {
   if (last >= 2) {
     const titleOf = {};
     fillTitleOf_(ss, titleOf);
+    const lastSub = {};      // 시험·학생별 가장 최근 제출: 점수와 보낸 멘트 (예약 알림 화면에서 바로 피드백을 보내기 위해)
+    try { const sd = ss.getSheetByName(SHEET_SCORES).getDataRange().getValues(); for (let i = 1; i < sd.length; i++) lastSub[String(sd[i][0]) + '|' + nameKey_(sd[i][1])] = { score100: sd[i][6], subAt: (sd[i][5] instanceof Date) ? sd[i][5].toISOString() : String(sd[i][5]), feedback: String(sd[i][12] || '') }; } catch (e) {}
     sh.getRange(2, 1, last - 1, ASSIGN_HEADERS.length).getValues().forEach(function (r) {
-      out.push({ id: r[0], examId: r[1], examTitle: titleOf[String(r[1])] || '(삭제된 시험)', studentName: r[2], deadline: r[3], createdAt: r[4], status: String(r[5] || 'wait'), notifiedAt: r[6], submittedAt: r[7] });
+      const ls = lastSub[String(r[1]) + '|' + nameKey_(r[2])] || null;
+      out.push({ score100: ls ? ls.score100 : '', subAt: ls ? ls.subAt : '', feedback: ls ? ls.feedback : '', id: r[0], examId: r[1], examTitle: titleOf[String(r[1])] || '(삭제된 시험)', studentName: r[2], deadline: r[3], createdAt: r[4], status: String(r[5] || 'wait'), notifiedAt: r[6], submittedAt: r[7] });
     });
   }
   out.sort(function (a, b) { return String(b.deadline).localeCompare(String(a.deadline)); });

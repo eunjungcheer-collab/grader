@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 기록 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612132130">
+<link rel="stylesheet" href="css/style.css?v=202612132150">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,7 +22,7 @@
     <input type="text" id="q" placeholder="학생 이름으로 검색">
   </div>
   <div id="exam-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;"></div>
-  <div style="display:flex; gap:14px; align-items:center; margin:6px 0 14px;">
+  <div style="display:flex; gap:10px 14px; align-items:center; flex-wrap:wrap; margin:6px 0 14px;">
     <span class="hint" style="margin:0;">정렬</span>
     <select id="sort-sel" style="margin:0; padding:8px 10px; font-size:13px;">
       <option value="date-desc">최신 제출순</option>
@@ -50,17 +50,17 @@
   </div>
 </template>
 
-<script src="js/vendor/pdf.min.js?v=202612132130"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612132130"></script>
-<script src="js/vendor/qrcode.min.js?v=202612132130"></script>
-<script src="js/config.js?v=202612132130"></script>
-<script src="js/api.js?v=202612132130"></script>
-<script src="js/common.js?v=202612132130"></script>
-<script src="js/bankcore.js?v=202612132130"></script>
-<script src="js/wrongnote.js?v=202612132130"></script>
-<script src="js/printpdf.js?v=202612132130"></script>
-<script src="js/wnpanel.js?v=202612132130"></script>
-<script src="js/pdfui.js?v=202612132130"></script>
+<script src="js/vendor/pdf.min.js?v=202612132150"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612132150"></script>
+<script src="js/vendor/qrcode.min.js?v=202612132150"></script>
+<script src="js/config.js?v=202612132150"></script>
+<script src="js/api.js?v=202612132150"></script>
+<script src="js/common.js?v=202612132150"></script>
+<script src="js/bankcore.js?v=202612132150"></script>
+<script src="js/wrongnote.js?v=202612132150"></script>
+<script src="js/printpdf.js?v=202612132150"></script>
+<script src="js/wnpanel.js?v=202612132150"></script>
+<script src="js/pdfui.js?v=202612132150"></script>
 <style>
 .rs-grid { display:flex; flex-wrap:wrap; gap:5px; }
 .rs-cell { min-width:34px; padding:5px 6px; border-radius:8px; text-align:center; font-weight:700; font-size:13px; border:1.5px solid transparent; line-height:1.1; }
@@ -71,6 +71,11 @@
 .rs-cell.subj { background:#F0F0F0; color:#777; }
 .rs-table { border-collapse:collapse; margin-top:10px; font-size:14px; }
 .rs-table th, .rs-table td { border-bottom:1px solid var(--line); padding:5px 14px; text-align:center; }
+html,body{overflow-x:hidden;}
+.record-row{max-width:100%;box-sizing:border-box;}
+.record-main,.record-main>div{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}
+.record-side .btn{white-space:normal;}
+#exam-chips .sort-btn{max-width:100%;white-space:normal;text-align:left;}
 </style>
 <script>
 requireLogin();
