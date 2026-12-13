@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 기록 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612132100">
+<link rel="stylesheet" href="css/style.css?v=202612132130">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -32,6 +32,7 @@
       <option value="name">이름순</option>
     </select>
     <label style="font-size:13px; margin:0; white-space:nowrap;"><input type="checkbox" id="only-partial"> 일부만 입력한 기록만</label>
+    <button type="button" class="btn primary" id="fb-bulk" style="padding:7px 12px;white-space:nowrap;">👍 안 보낸 기록 전부 확인 보내기</button><span class="hint" id="fb-bulk-msg" style="margin:0;"></span>
   </div>
 
   <div id="list"></div>
@@ -49,17 +50,17 @@
   </div>
 </template>
 
-<script src="js/vendor/pdf.min.js?v=202612132100"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612132100"></script>
-<script src="js/vendor/qrcode.min.js?v=202612132100"></script>
-<script src="js/config.js?v=202612132100"></script>
-<script src="js/api.js?v=202612132100"></script>
-<script src="js/common.js?v=202612132100"></script>
-<script src="js/bankcore.js?v=202612132100"></script>
-<script src="js/wrongnote.js?v=202612132100"></script>
-<script src="js/printpdf.js?v=202612132100"></script>
-<script src="js/wnpanel.js?v=202612132100"></script>
-<script src="js/pdfui.js?v=202612132100"></script>
+<script src="js/vendor/pdf.min.js?v=202612132130"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612132130"></script>
+<script src="js/vendor/qrcode.min.js?v=202612132130"></script>
+<script src="js/config.js?v=202612132130"></script>
+<script src="js/api.js?v=202612132130"></script>
+<script src="js/common.js?v=202612132130"></script>
+<script src="js/bankcore.js?v=202612132130"></script>
+<script src="js/wrongnote.js?v=202612132130"></script>
+<script src="js/printpdf.js?v=202612132130"></script>
+<script src="js/wnpanel.js?v=202612132130"></script>
+<script src="js/pdfui.js?v=202612132130"></script>
 <style>
 .rs-grid { display:flex; flex-wrap:wrap; gap:5px; }
 .rs-cell { min-width:34px; padding:5px 6px; border-radius:8px; text-align:center; font-weight:700; font-size:13px; border:1.5px solid transparent; line-height:1.1; }
@@ -114,6 +115,18 @@ async function load() {
 
 // 학생이 「안 푸는 문항」으로 빼서 점수에 들어가지 않은 문항 수 (나눠서 입력하다 아직 이어 입력하지 않은 기록)
 function skippedCount(s) { return s.retry ? 0 : (s.pending || 0); }      // 나중에 풀기로 하고 아직 입력하지 않은 문항 수 (서버가 계산; 옛 기록·시험 범위 밖으로 뺀 문항은 0)
+
+// ── 학생 앱에 「선생님이 확인했어요」로 뜨는 한마디 (기본 멘트는 「점수 확인·피드백」 화면에서 고친 것을 같이 쓴다)
+const FB_DEF = { m90: '아주 잘했어요! 🎉 정말 열심히 했네요', m70: '잘했어요 👍 틀린 문제만 한 번 더 복습해 봐요', m0: '수고했어요 💪 틀린 문제를 다시 풀어 보면 금방 올라요' };
+function fbDefault(sc) { sc = Number(sc) || 0; const k = sc >= 90 ? 'm90' : sc >= 70 ? 'm70' : 'm0'; try { return localStorage.getItem('fb_' + k) || FB_DEF[k]; } catch (e) { return FB_DEF[k]; } }
+async function fbSend(list, text) {
+  const items = list.map(s => ({ examId: s.examId, studentName: s.studentName, submittedAt: s.submittedAt, text: typeof text === 'function' ? text(s) : text }));
+  const r = await callApi('setFeedback', { password: getTeacherPassword(), items: items });
+  if (!r.ok) throw new Error(r.error || '보내지 못했어요');
+  if (r.missed && r.saved === 0) throw new Error('기록을 찾지 못했어요. 새로고침 후 다시 해 주세요.');
+  const now = new Date().toISOString(); list.forEach((s, k) => { s.feedback = items[k].text; s.feedbackAt = now; });
+  return r;
+}
 function filtered() {
   const q = $('q').value.trim().toLowerCase();
   let list = all.concat(retries).filter(s => (!examFilter || s.examId === examFilter) && (!$('only-partial').checked || skippedCount(s) > 0) && (!q || String(s.studentName).toLowerCase().includes(q)));
@@ -292,6 +305,7 @@ function render() {
         <div class="hint">${formatDate(s.submittedAt)}</div>
         ${skippedCount(s) ? '<div class="hint" style="margin-top:4px;color:#B45309;font-weight:700;">📝 일부만 입력 (' + skippedCount(s) + '문항 비움) · 입력한 문항만으로 ' + s.score100 + '점이에요</div>' : ''}
         ${(!s.retry && s.outOfRange) ? '<div class="hint" style="margin-top:4px;">시험 범위가 아니라서 뺀 문항 ' + s.outOfRange + '개</div>' : ''}
+        <div class="hint fb-line" id="fbl-${i}" style="margin-top:4px;font-weight:700;color:#92400E;${s.feedback ? '' : 'display:none;'}">👩‍🏫 학생에게 보낸 멘트: <span class="fb-txt">${escapeHtml(s.feedback || '')}</span></div>
         ${s.edited ? '<div class="hint" style="margin-top:4px;color:#B45309;font-weight:700;">✏️ 수정된 기록' + (s.origScore100 !== null && s.origScore100 !== undefined ? ' · 고치기 전 ' + s.origScore100 + '점 → ' + s.score100 + '점' : '') + '</div>' : ''}
         ${s.fixRequested ? '<div class="hint" id="fx-' + i + '" style="margin-top:4px;color:#B42318;font-weight:700;">🙋 마킹 실수 수정 요청이 왔어요 <button type="button" class="btn primary fix-ok" data-i="' + i + '" style="padding:5px 10px;margin-left:6px;">승인</button> <button type="button" class="btn ghost fix-no" data-i="' + i + '" style="padding:5px 10px;">거절</button></div>' : s.fixApproved ? '<div class="hint" id="fx-' + i + '" style="margin-top:4px;color:#1a7a4a;font-weight:700;">✅ 수정 승인함 (학생이 하루 안에 한 번 고칠 수 있어요) <button type="button" class="btn ghost fix-no" data-i="' + i + '" style="padding:5px 10px;margin-left:6px;">승인 취소</button></div>' : ''}
         ${(() => { const w = wrongNumsOf(s); return (s.correctAnswers || []).length ? '<div class="hint" style="margin-top:4px;">' + (w.length ? '❌ 틀린 문항: <b style="color:#C1392B;">' + w.join(', ') + '번</b>' : '✅ 틀린 문항 없음') + '</div>' : ''; })()}
@@ -299,6 +313,7 @@ function render() {
       <div class="record-side">
         <span class="score-badge ${s.total && s.score === s.total ? 'pass' : 'fail'}" id="badge-${i}">${s.total ? s.score100 + '점' : '-'}</span>
         <span class="hint">(${s.score}/${s.total})</span>
+        <button type="button" class="btn primary fb-btn" data-i="${i}" style="padding:7px 12px;">${s.feedback ? '✏️ 멘트 고치기' : '👍 확인 · 피드백'}</button>
         <button type="button" class="btn outline res-btn" data-i="${i}" style="padding:7px 12px;">🔍 문항별 결과</button>
         <button type="button" class="btn ghost edit-btn" data-i="${i}" style="padding:7px 12px;">점수 수정</button>
         <button type="button" class="btn danger del-btn" data-i="${i}" style="padding:7px 12px;">삭제</button>
@@ -323,6 +338,14 @@ function render() {
     </div>`).join('') : '<div class="card center muted">해당하는 기록이 없어요.</div>');
 
   slice.forEach((s, i) => {
+    const fbb = document.querySelector('.fb-btn[data-i="' + i + '"]');
+    if (fbb) fbb.addEventListener('click', async () => {      // 처음 누르면 점수대별 기본 멘트를 바로 보내고, 다시 누르면 멘트를 고친다
+      let text = s.feedback;
+      if (text) { const t = prompt('학생에게 보낼 멘트를 고쳐 주세요. (비우면 지워요)', text); if (t === null) return; text = t.trim(); } else text = fbDefault(s.score100);
+      fbb.disabled = true;
+      try { await fbSend([s], text); const ln = $('fbl-' + i); ln.style.display = text ? '' : 'none'; ln.querySelector('.fb-txt').textContent = text; fbb.textContent = text ? '✏️ 멘트 고치기' : '👍 확인 · 피드백'; } catch (err) { alert('⚠️ ' + err.message); }
+      fbb.disabled = false;
+    });
     document.querySelector('.res-btn[data-i="' + i + '"]').addEventListener('click', () => {
       const p = $('res-' + i);
       if (p.style.display === 'none') { p.innerHTML = resultPanelHtml(s); p.style.display = 'block'; } else p.style.display = 'none';
@@ -465,6 +488,14 @@ $('bk-term').addEventListener('click', () => {
   });
 });
 $('sort-sel').addEventListener('change', () => { page = 1; render(); });
+$('fb-bulk').addEventListener('click', async () => {      // 지금 조건(시험·검색)에 보이는 기록 중 아직 멘트를 안 보낸 것 전부에 점수대별 기본 멘트를 한 번에 보낸다
+  const todo = filtered().filter(s => !s.retry && !s.feedback && !(s.pending > 0) && s.total);
+  if (!todo.length) { $('fb-bulk-msg').textContent = '보낼 기록이 없어요 (모두 보냈어요).'; return; }
+  if (!confirm('화면 조건에 맞는 ' + todo.length + '건에 점수대별 기본 멘트를 보낼까요?\n(90점 이상 / 70~89점 / 70점 미만으로 다르게 가요)')) return;
+  const b = $('fb-bulk'); b.disabled = true; $('fb-bulk-msg').textContent = '보내는 중...';
+  try { const r = await fbSend(todo, s => fbDefault(s.score100)); $('fb-bulk-msg').textContent = '✅ ' + r.saved + '건 보냈어요'; render(); } catch (err) { $('fb-bulk-msg').textContent = '⚠️ ' + err.message; }
+  b.disabled = false;
+});
 $('only-partial').addEventListener('change', () => { page = 1; render(); });
 load();
 </script>

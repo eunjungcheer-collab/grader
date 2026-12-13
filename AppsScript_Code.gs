@@ -2128,7 +2128,7 @@ function actionListAlerts_(p) {
   for (let i = sd.length - 1; i >= 1 && recent.length < 50; i--) {
     const t = new Date(sd[i][5]).getTime();
     if (!(t > since)) { if (since) break; }
-    recent.push({ examId: sd[i][0], examTitle: titleOf[String(sd[i][0])] || '(삭제된 시험)', studentName: sd[i][1], score: sd[i][3], total: sd[i][4], score100: sd[i][6], submittedAt: sd[i][5] });
+    recent.push({ examId: sd[i][0], examTitle: titleOf[String(sd[i][0])] || '(삭제된 시험)', studentName: sd[i][1], score: sd[i][3], total: sd[i][4], score100: sd[i][6], submittedAt: sd[i][5], feedback: String(sd[i][12] || '') });
   }
   const missed = [];
   const sh = assignSheet_(), last = sh.getLastRow();
