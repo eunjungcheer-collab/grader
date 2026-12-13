@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0B1F5C">
+<title>점수 확인·피드백 - 자동 채점 시스템</title>
+<link rel="stylesheet" href="css/style.css?v=202612132100">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:14px;background:#fff;}
+.tbl th,.tbl td{border:1px solid var(--line);padding:8px 8px;text-align:center;vertical-align:middle;}
+.tbl th{background:#EEF2FF;position:sticky;top:0;}
+.tbl td.nm{font-weight:800;text-align:left;white-space:nowrap;}
+.tg{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:800;background:#EEF2FF;color:var(--point);white-space:nowrap;}
+.tg.r{background:#FBEAE7;color:#C1392B;}.tg.g{background:#e8f5ee;color:#1b7a45;}.tg.y{background:#fff3e0;color:#b45309;}
+.wrap{overflow-x:auto;}
+.mrow{display:flex;gap:8px;align-items:center;margin:4px 0;}.mrow input{flex:1;}
+.pb{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px;min-width:70px;}
+.pb i{display:block;height:100%;background:#1b9a5a;}
+</style>
+</head>
+<body>
+<template id="page-content">
+  <span class="backlink"><a href="index.html">← 홈으로</a></span>
+  <h1>👩‍🏫 점수 확인·피드백</h1>
+  <p class="muted">학생이 시험지를 제출하면 점수를 보고 한마디를 남기세요. 보내면 <b>학생 앱 첫 화면에 「선생님이 확인했어요」</b>와 함께 그 멘트가 떠요. 점수대별 기본 멘트가 미리 채워져 있으니, <b>고칠 것만 고치고 한 번에 보내면</b> 돼요.</p>
+  <div class="card" style="padding:10px 12px;margin:8px 0;">
+    <div style="font-weight:800;margin-bottom:6px;">기본 멘트 (점수대별 · 고치면 아직 안 손댄 칸에 바로 적용돼요)</div>
+    <div class="mrow"><span class="tg g">90점 이상</span><input id="m90" type="text" maxlength="120"></div>
+    <div class="mrow"><span class="tg y">70~89점</span><input id="m70" type="text" maxlength="120"></div>
+    <div class="mrow"><span class="tg r">70점 미만</span><input id="m0" type="text" maxlength="120"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
+    <select id="f-show"><option value="new">피드백 안 남긴 것만</option><option value="all">모두 보기</option></select>
+    <select id="f-days"><option value="3">최근 3일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option></select>
+    <input id="f-q" type="text" placeholder="학생 이름 검색" style="max-width:150px;">
+    <button type="button" class="btn outline" id="f-all">전체 선택/해제</button>
+    <button type="button" class="btn primary" id="f-send">선택한 건 보내기</button>
+    <span id="f-msg" class="hint" style="margin:0;"></span>
+  </div>
+  <div class="wrap"><table class="tbl" id="tbl"><thead><tr><th style="width:34px;">✔</th><th>학생</th><th>시험</th><th>점수</th><th>제출</th><th style="min-width:260px;">멘트</th></tr></thead><tbody id="body"><tr><td colspan="6" class="hint">불러오는 중...</td></tr></tbody></table></div>
+</template>
+<script src="js/config.js?v=202612132100"></script>
+<script src="js/api.js?v=202612132100"></script>
+<script src="js/common.js?v=202612132100"></script>
+<script>
+requireLogin();
+renderHeader({});
+const $ = id => document.getElementById(id), e = escapeHtml;
+const DEF = { m90: '아주 잘했어요! 🎉 정말 열심히 했네요', m70: '잘했어요 👍 틀린 문제만 한 번 더 복습해 봐요', m0: '수고했어요 💪 틀린 문제를 다시 풀어 보면 금방 올라요' };
+const mget = k => { try { return localStorage.getItem('fb_' + k) || DEF[k]; } catch (er) { return DEF[k]; } };
+let SUBS = [], EXAMS = {}, touched = {};
+const keyOf = s => s.examId + '|' + s.studentName + '|' + s.submittedAt;
+const autoText = sc => sc >= 90 ? $('m90').value : sc >= 70 ? $('m70').value : $('m0').value;
+const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+['m90', 'm70', 'm0'].forEach(k => { $(k).value = mget(k); $(k).addEventListener('input', () => { try { localStorage.setItem('fb_' + k, $(k).value); } catch (er) {} fillAuto(); }); });
+function fillAuto() { document.querySelectorAll('#body input.txt').forEach(i => { if (!touched[i.dataset.k] && !i.dataset.sent) i.value = autoText(+i.dataset.sc); }); }
+async function load() {
+  try {
+    const r = await callApi('listSubmissions', { password: getTeacherPassword() });
+    if (!r.ok) throw new Error(r.error || '불러오지 못했어요');
+    SUBS = r.submissions || []; EXAMS = r.exams || {}; draw();
+  } catch (err) { $('body').innerHTML = '<tr><td colspan="6" style="color:#C1392B;text-align:left;">' + e(err.message) + ' (Apps Script를 새 버전으로 배포했는지 확인하세요)</td></tr>'; }
+}
+function draw() {
+  const since = Date.now() - (+$('f-days').value) * 864e5, q = $('f-q').value.replace(/\s+/g, ''), onlyNew = $('f-show').value === 'new';
+  const rows = SUBS.filter(s => { const t = new Date(s.submittedAt).getTime(); return t >= since && !(s.pending > 0) && (!onlyNew || !s.feedback) && (!q || String(s.studentName).replace(/\s+/g, '').indexOf(q) >= 0); });
+  $('body').innerHTML = rows.map(s => {
+    const k = keyOf(s), sc = Number(s.score100) || 0, has = !!s.feedback, title = (EXAMS[String(s.examId)] || {}).title || '(삭제된 시험)';
+    return '<tr><td><input type="checkbox" class="ck" data-k="' + e(k) + '"' + (has ? '' : ' checked') + '></td><td class="nm">' + e(s.studentName) + '</td><td style="text-align:left;font-size:13px;">' + e(title) + '</td><td><b>' + sc + '</b></td><td>' + e(fmt(s.submittedAt)) + '</td>'
+      + '<td style="text-align:left;"><input type="text" class="txt" maxlength="120" style="width:100%;" data-k="' + e(k) + '" data-sc="' + sc + '"' + (has ? ' data-sent="1"' : '') + ' value="' + e(has ? s.feedback : autoText(sc)) + '">' + (has ? '<div class="hint" style="margin:2px 0 0;">✅ ' + e(fmt(s.feedbackAt)) + ' 보냄</div>' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="hint">표시할 제출이 없어요.</td></tr>';
+  document.querySelectorAll('#body input.txt').forEach(i => i.addEventListener('input', () => { touched[i.dataset.k] = 1; const c = document.querySelector('#body input.ck[data-k="' + CSS.escape(i.dataset.k) + '"]'); if (c) c.checked = true; }));
+}
+['f-show', 'f-days'].forEach(id => $(id).addEventListener('change', draw)); $('f-q').addEventListener('input', draw);
+$('f-all').addEventListener('click', () => { const cs = document.querySelectorAll('#body input.ck'), on = Array.from(cs).some(c => !c.checked); cs.forEach(c => { c.checked = on; }); });
+$('f-send').addEventListener('click', async () => {
+  const items = [];
+  document.querySelectorAll('#body input.ck:checked').forEach(c => {
+    const k = c.dataset.k, s = SUBS.find(x => keyOf(x) === k), t = document.querySelector('#body input.txt[data-k="' + CSS.escape(k) + '"]');
+    if (s && t && t.value.trim()) items.push({ examId: s.examId, studentName: s.studentName, submittedAt: s.submittedAt, text: t.value.trim(), _s: s });
+  });
+  if (!items.length) { $('f-msg').textContent = '보낼 항목을 선택하고 멘트를 적어 주세요.'; return; }
+  $('f-send').disabled = true; $('f-msg').textContent = items.length + '건 보내는 중...';
+  try {
+    const r = await callApi('setFeedback', { password: getTeacherPassword(), items: items.map(x => ({ examId: x.examId, studentName: x.studentName, submittedAt: x.submittedAt, text: x.text })) });
+    if (!r.ok) throw new Error(r.error || '보내지 못했어요');
+    const now = new Date().toISOString(); items.forEach(x => { x._s.feedback = x.text; x._s.feedbackAt = now; });
+    $('f-msg').textContent = '✅ ' + r.saved + '건 보냈어요' + (r.missed ? ' (찾지 못한 기록 ' + r.missed + '건)' : '') + ' — 학생 앱을 열면 바로 보여요'; draw();
+  } catch (err) { $('f-msg').textContent = '⚠️ ' + err.message; }
+  $('f-send').disabled = false;
+});
+load();
+</script>
+</body>
+</html>

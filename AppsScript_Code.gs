@@ -226,6 +226,7 @@ function handle_(e) {
       case 'addHomework': result = actionAddHomework_(params); break;
       case 'homeworkDone': result = actionStuHomeworkDone_(params); break;
       case 'homeworkSeen': result = actionStuHomeworkSeen_(params); break;
+      case 'setFeedback': result = actionSetFeedback_(params); break;
       case 'listHomework': result = actionListHomework_(params); break;
       case 'purgeHomework': result = actionPurgeHomework_(params); break;
       case 'duplicateExam': result = actionDuplicateExam_(params); break;
@@ -1409,6 +1410,7 @@ function listSubmissionsBuild_() {
       answers: r[2], score: r[3], total: r[4], submittedAt: r[5],
       score100: (r[6] === '' || r[6] === undefined) ? score100_(Number(r[3]), Number(r[4])) : Number(r[6]),
       pending: pendingOf_(r), outOfRange: (function () { try { return r[11] ? (JSON.parse(String(r[11])) || []).length : 0; } catch (e) { return 0; } })(), edited: (Number(r[7]) || 0) >= 1, origScore100: (r[10] === '' || r[10] === undefined) ? null : Number(r[10]),
+      feedback: String(r[12] || ''), feedbackAt: r[13] ? String(r[13]) : '',
       fixRequested: !!r[8] && String(r[8]) !== 'N' && !r[9] && !(Number(r[7]) >= 1), fixApproved: !!r[9] && !(Number(r[7]) >= 1),
     });
   }
@@ -1418,6 +1420,27 @@ function listSubmissionsBuild_() {
   return { ok: true, submissions: subs, exams: exams };
 }
 
+
+// 강사가 학생의 제출 점수를 보고 남기는 한마디 (학생 앱 홈·결과에 「선생님 확인」으로 뜬다). 13열=멘트, 14열=남긴 시각. 빈 멘트로 보내면 지운다
+function actionSetFeedback_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SCORES), items = Array.isArray(p.items) ? p.items : [];
+  if (!items.length) return { ok: false, error: '보낼 항목이 없어요.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let n = 0, miss = 0;
+  try {
+    if (String(sheet.getRange(1, 13).getValue()) !== 'feedback') { sheet.getRange(1, 13).setValue('feedback'); sheet.getRange(1, 14).setValue('feedbackAt'); }
+    const now = new Date().toISOString();
+    items.forEach(function (it) {
+      const row = fixRow_(sheet, String(it.examId), it.studentName, it.submittedAt);
+      if (!row) { miss++; return; }
+      const t = String(it.text === undefined || it.text === null ? '' : it.text).replace(/\s+/g, ' ').trim().slice(0, 200);
+      sheet.getRange(row, 13, 1, 2).setValues([[t, t ? now : '']]); n++;
+    });
+  } finally { lock.releaseLock(); }
+  bustCache_();
+  return { ok: true, saved: n, missed: miss };
+}
 function actionDeleteSubmission_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SCORES);
@@ -2458,7 +2481,7 @@ function actionStuHome_(p) {
       if (a === '~' || a === '') { sk.push(k + 1); continue; }
       if (!ansMatches_(normAns_(a), cor[k])) wr.push(k + 1);
     }
-    records.push({ examId: id, title: titleOf[id] || '(삭제된 시험)', score: sd[i][3], total: sd[i][4], score100: sd[i][6], submittedAt: sd[i][5], answers: my, wrong: wr, skipped: sk });
+    records.push({ examId: id, title: titleOf[id] || '(삭제된 시험)', score: sd[i][3], total: sd[i][4], score100: sd[i][6], submittedAt: sd[i][5], answers: my, wrong: wr, skipped: sk, feedback: String(sd[i][12] || ''), feedbackAt: sd[i][13] ? String(sd[i][13]) : '' });
     doneIds[id] = 1; if (best[id] === undefined || sd[i][6] > best[id]) best[id] = sd[i][6];
   }
   const asg = [], sh = assignSheet_();
