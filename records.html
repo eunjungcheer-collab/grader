@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 기록 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612132215">
+<link rel="stylesheet" href="css/style.css?v=202612132205">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -50,17 +50,17 @@
   </div>
 </template>
 
-<script src="js/vendor/pdf.min.js?v=202612132215"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612132215"></script>
-<script src="js/vendor/qrcode.min.js?v=202612132215"></script>
-<script src="js/config.js?v=202612132215"></script>
-<script src="js/api.js?v=202612132215"></script>
-<script src="js/common.js?v=202612132215"></script>
-<script src="js/bankcore.js?v=202612132215"></script>
-<script src="js/wrongnote.js?v=202612132215"></script>
-<script src="js/printpdf.js?v=202612132215"></script>
-<script src="js/wnpanel.js?v=202612132215"></script>
-<script src="js/pdfui.js?v=202612132215"></script>
+<script src="js/vendor/pdf.min.js?v=202612132205"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612132205"></script>
+<script src="js/vendor/qrcode.min.js?v=202612132205"></script>
+<script src="js/config.js?v=202612132205"></script>
+<script src="js/api.js?v=202612132205"></script>
+<script src="js/common.js?v=202612132205"></script>
+<script src="js/bankcore.js?v=202612132205"></script>
+<script src="js/wrongnote.js?v=202612132205"></script>
+<script src="js/printpdf.js?v=202612132205"></script>
+<script src="js/wnpanel.js?v=202612132205"></script>
+<script src="js/pdfui.js?v=202612132205"></script>
 <style>
 .rs-grid { display:flex; flex-wrap:wrap; gap:5px; }
 .rs-cell { min-width:34px; padding:5px 6px; border-radius:8px; text-align:center; font-weight:700; font-size:13px; border:1.5px solid transparent; line-height:1.1; }
@@ -115,7 +115,7 @@ async function load() {
     render();
     try { localStorage.setItem(REC_CACHE, JSON.stringify({ all: all.slice(0, 600), retries: retries.slice(0, 200) })); } catch (e) {}
     loadBankUnitsBg();
-  } catch (e) { if (!all.length) $('total-text').textContent = '서버에 연결할 수 없어요.'; }
+  } catch (e) { console.warn('기록 불러오기 실패', e); if (!all.length) $('total-text').innerHTML = '서버에 연결할 수 없어요. <span class="hint" style="margin:0;">(원인: ' + escapeHtml(String((e && e.message) || e)).slice(0, 160) + ')</span> <button type="button" class="btn outline" onclick="location.reload()" style="padding:4px 10px;">🔄 다시 불러오기</button>'; }
 }
 
 // 학생이 「안 푸는 문항」으로 빼서 점수에 들어가지 않은 문항 수 (나눠서 입력하다 아직 이어 입력하지 않은 기록)
