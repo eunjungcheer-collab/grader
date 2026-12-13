@@ -1350,7 +1350,7 @@ function actionStartNewTerm_(p) {
     }
     if (last > 1) { removed = last - 1; sh.deleteRows(2, removed); }
     // 오답 복습 기록(맞힘/틀림)과 다시풀기(2차·3차) 기록도 같이 비운다 — 지난 학기 시험의 기록이라 새 학기에는 쓸모가 없고, 쌓이면 느려진다 (백업에는 남아 있어요)
-    ['Cleared', 'ReviewFail', 'Retries'].forEach(function (nm) { try { const rs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nm); if (rs && rs.getLastRow() > 1) rs.deleteRows(2, rs.getLastRow() - 1); } catch (e) {} });
+    ['Cleared', 'ReviewFail', 'Retries', 'RetryWrong', RETRY_ROUNDS_SHEET].forEach(function (nm) { try { const rs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nm); if (rs && rs.getLastRow() > 1) rs.deleteRows(2, rs.getLastRow() - 1); } catch (e) {} });
   } finally { try { SpreadsheetApp.flush(); } catch (e) {} lock.releaseLock(); }
   bustCache_();
   return { ok: true, removed: removed, backup: backup };
