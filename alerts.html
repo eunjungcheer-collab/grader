@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험 예약·알림 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612132150">
+<link rel="stylesheet" href="css/style.css?v=202612132215">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -62,18 +62,18 @@
     <div class="hint" style="margin-top:6px;">※ 구글 계정은 하루에 보낼 수 있는 메일 수가 정해져 있어요(보통 100통). 학생이 아주 많이 제출하는 날은 일부 메일이 안 갈 수 있어요. 앱 안 알림은 그대로 보여요.</div>
   </div>
 </template>
-<script src="js/config.js?v=202612132150"></script>
-<script src="js/api.js?v=202612132150"></script>
-<script src="js/common.js?v=202612132150"></script>
-<script src="js/vendor/pdf.min.js?v=202612132150"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612132150"></script>
-<script src="js/vendor/qrcode.min.js?v=202612132150"></script>
-<script src="js/bankcore.js?v=202612132150"></script>
-<script src="js/wrongnote.js?v=202612132150"></script>
-<script src="js/printpdf.js?v=202612132150"></script>
-<script src="js/wnpanel.js?v=202612132150"></script>
-<script src="js/pdfui.js?v=202612132150"></script>
-<script src="js/clockpicker.js?v=202612132150"></script>
+<script src="js/config.js?v=202612132215"></script>
+<script src="js/api.js?v=202612132215"></script>
+<script src="js/common.js?v=202612132215"></script>
+<script src="js/vendor/pdf.min.js?v=202612132215"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612132215"></script>
+<script src="js/vendor/qrcode.min.js?v=202612132215"></script>
+<script src="js/bankcore.js?v=202612132215"></script>
+<script src="js/wrongnote.js?v=202612132215"></script>
+<script src="js/printpdf.js?v=202612132215"></script>
+<script src="js/wnpanel.js?v=202612132215"></script>
+<script src="js/pdfui.js?v=202612132215"></script>
+<script src="js/clockpicker.js?v=202612132215"></script>
 <script>
 requireLogin();
 renderHeader({});
@@ -129,13 +129,15 @@ async function loadAlerts() {
     body.querySelectorAll('.fb-one').forEach(b => b.addEventListener('click', async () => {      // 처음 누르면 점수대별 기본 멘트를 바로 보내고, 다시 누르면 멘트를 고친다
       const s0 = RECENT[+b.dataset.i]; if (!s0) return; let t = s0.feedback;
       if (t) { const v = prompt('학생에게 보낼 멘트를 고쳐 주세요. (비우면 지워요)', t); if (v === null) return; t = v.trim(); } else t = fbDefault(s0.score100);
-      b.disabled = true;
-      try { await fbSend([s0], t); const ln = b.parentElement.querySelector('.fb-line'); ln.style.display = t ? '' : 'none'; ln.querySelector('.fb-txt').textContent = t; b.textContent = t ? '✏️ 멘트 고치기' : '👍 확인 · 피드백'; } catch (err) { alert('⚠️ ' + err.message); }
-      b.disabled = false;
+      const ln = b.parentElement.querySelector('.fb-line'), old = s0.feedback || '', paint = v => { ln.style.display = v ? '' : 'none'; ln.querySelector('.fb-txt').textContent = v; b.textContent = v ? '✏️ 멘트 고치기' : '👍 확인 · 피드백'; };
+      paint(t); s0.feedback = t;      // 서버 응답을 기다리지 않고 화면부터 바로 바꾼다 (실패하면 되돌린다)
+      fbSend([s0], t).catch(err => { s0.feedback = old; paint(old); alert('⚠️ 멘트를 보내지 못했어요: ' + err.message); });
     }));
     { const fa = $('fb-all'); if (fa) fa.addEventListener('click', async () => {
       const todo = RECENT.filter(x => !x.feedback); if (!confirm(todo.length + '건에 점수대별 기본 멘트를 보낼까요?\n(90점 이상 / 70~89점 / 70점 미만으로 다르게 가요)')) return;
-      fa.disabled = true; try { const r = await fbSend(todo, x => fbDefault(x.score100)); $('fb-all-msg').textContent = '✅ ' + r.saved + '건 보냈어요'; loadAlerts(); } catch (err) { $('fb-all-msg').textContent = '⚠️ ' + err.message; fa.disabled = false; }
+      fa.disabled = true; $('fb-all-msg').textContent = '✅ ' + todo.length + '건 보내는 중...';
+      todo.forEach(x => { x.feedback = fbDefault(x.score100); }); body.querySelectorAll('.fb-one').forEach(bt => { const x = RECENT[+bt.dataset.i]; if (x && x.feedback) { const ln = bt.parentElement.querySelector('.fb-line'); ln.style.display = ''; ln.querySelector('.fb-txt').textContent = x.feedback; bt.textContent = '✏️ 멘트 고치기'; } });      // 화면부터 바로 바꾼다
+      fbSend(todo, x => fbDefault(x.score100)).then(r => { $('fb-all-msg').textContent = '✅ ' + r.saved + '건 보냈어요'; }).catch(err => { todo.forEach(x => { x.feedback = ''; }); $('fb-all-msg').textContent = '⚠️ 보내지 못했어요: ' + err.message; fa.disabled = false; loadAlerts(); });
     }); }
     body.querySelectorAll('.al-copy').forEach(b => b.addEventListener('click', () => copy(b.dataset.t, b)));
     body.querySelectorAll('.wn-chk').forEach(c => c.addEventListener('change', () => { if (c.checked) WN_SEL[c.dataset.k] = 1; else delete WN_SEL[c.dataset.k]; }));
@@ -168,8 +170,12 @@ async function loadAssign() {
     $('as-list').querySelectorAll('.as-fb').forEach(b => b.addEventListener('click', async () => {
       const a = ASG.find(x => String(x.id) === b.dataset.id); if (!a) return; let t = a.feedback;
       if (t) { const v = prompt('학생에게 보낼 멘트를 고쳐 주세요. (비우면 지워요)', t); if (v === null) return; t = v.trim(); } else t = fbDefault(a.score100);
-      b.disabled = true;
-      try { await fbSend([{ examId: a.examId, studentName: a.studentName, submittedAt: a.subAt || a.submittedAt }], t); a.feedback = t; loadAssign(); } catch (err) { alert('⚠️ ' + err.message); b.disabled = false; }
+      const old = a.feedback || '', row = b.closest('div[style*="border-top"]'), paint = v => {
+        b.textContent = v ? '✏️ 멘트 고치기' : '👍 확인 · 피드백'; let h = row && row.querySelector('.as-fbl');
+        if (!h && row && v) { h = document.createElement('div'); h.className = 'hint as-fbl'; h.style.cssText = 'margin:2px 0 0;font-weight:700;color:#92400E;'; row.firstElementChild.appendChild(h); }
+        if (h) { h.textContent = v ? '👩‍🏫 보낸 멘트: ' + v : ''; h.style.display = v ? '' : 'none'; } };
+      a.feedback = t; paint(t);      // 서버 응답을 기다리지 않고 화면부터 바로 바꾼다 (실패하면 되돌린다)
+      fbSend([{ examId: a.examId, studentName: a.studentName, submittedAt: a.subAt || a.submittedAt }], t).catch(err => { a.feedback = old; paint(old); alert('⚠️ 멘트를 보내지 못했어요: ' + err.message); });
     }));
     $('as-list').querySelectorAll('.as-del').forEach(b => b.addEventListener('click', async () => {
       if (!confirm('이 예약을 삭제할까요? (제출 기록은 지워지지 않아요)')) return;

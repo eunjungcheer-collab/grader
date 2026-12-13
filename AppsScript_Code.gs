@@ -1431,13 +1431,20 @@ function actionSetFeedback_(p) {
   try {
     if (String(sheet.getRange(1, 13).getValue()) !== 'feedback') { sheet.getRange(1, 13).setValue('feedback'); sheet.getRange(1, 14).setValue('feedbackAt'); }
     const now = new Date().toISOString();
+    const ln = sheet.getLastRow(), d = ln >= 2 ? sheet.getRange(2, 1, ln - 1, 6).getValues() : [];      // 시트를 한 번만 읽고, 멘트 열(13·14열)은 한 번에 쓴다 (건마다 읽고 쓰면 느리다)
+    const cur = ln >= 2 ? sheet.getRange(2, 13, ln - 1, 2).getValues() : [], exact = {}, latest = {};
+    for (let q = 0; q < d.length; q++) {
+      const t0 = new Date(d[q][5]).getTime(), nk = String(d[q][0]) + '|' + nameKey_(d[q][1]);
+      exact[nk + '|' + (isFinite(t0) ? t0 : String(d[q][5]))] = q; latest[nk] = q;
+    }
     items.forEach(function (it) {
-      let row = fixRow_(sheet, String(it.examId), it.studentName, it.submittedAt);
-      if (!row) { const ln = sheet.getLastRow(); if (ln >= 2) { const d = sheet.getRange(2, 1, ln - 1, 2).getValues(); for (let q = d.length - 1; q >= 0; q--) if (String(d[q][0]) === String(it.examId) && nameKey_(d[q][1]) === nameKey_(it.studentName)) { row = q + 2; break; } } }
-      if (!row) { miss++; return; }
+      const nk = String(it.examId) + '|' + nameKey_(it.studentName), t1 = new Date(it.submittedAt).getTime();
+      let q = exact[nk + '|' + (isFinite(t1) ? t1 : String(it.submittedAt))]; if (q === undefined) q = latest[nk];
+      if (q === undefined) { miss++; return; }
       const t = String(it.text === undefined || it.text === null ? '' : it.text).replace(/\s+/g, ' ').trim().slice(0, 200);
-      sheet.getRange(row, 13, 1, 2).setValues([[t, t ? now : '']]); n++;
+      cur[q] = [t, t ? now : '']; n++;
     });
+    if (n) sheet.getRange(2, 13, cur.length, 2).setValues(cur);
   } finally { lock.releaseLock(); }
   bustCache_();
   return { ok: true, saved: n, missed: miss };
