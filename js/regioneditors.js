@@ -47,19 +47,33 @@ async function openCropEditor(x, startNum, onDone) {
   };
   const touched = () => { msg.textContent = '수정됨 ' + Object.keys(wr).length + '개 문항 (적용을 눌러야 반영돼요)'; };
   const px = (d, r) => { d.style.left = r[0] * SCALE + 'px'; d.style.top = r[1] * SCALE + 'px'; d.style.width = (r[2] - r[0]) * SCALE + 'px'; d.style.height = (r[3] - r[1]) * SCALE + 'px'; };
-  // 가장자리 끌기 손잡이. getR/setR 로 대상 칸(본문 또는 이어지는 부분)의 좌표를 읽고 쓴다
+  // 네모 손잡이: 네 가장자리(위·아래·왼쪽·오른쪽)와 네 모서리를 끌어 늘이고 줄이며, 네모 안쪽을 끌면 통째로 옮긴다. 마우스·손가락(터치) 모두 된다.
+  // getR/setR 로 대상 칸(본문 또는 이어지는 부분)의 좌표를 읽고 쓴다
   const handles = (d, getR, setR, color) => {
-    [['t', 'left:0; right:0; top:-5px; height:10px; cursor:ns-resize;'], ['b', 'left:0; right:0; bottom:-5px; height:10px; cursor:ns-resize;'], ['l', 'top:0; bottom:0; left:-5px; width:10px; cursor:ew-resize;'], ['r', 'top:0; bottom:0; right:-5px; width:10px; cursor:ew-resize;']].forEach(hd => {
-      const h = document.createElement('div'); h.style.cssText = 'position:absolute; opacity:.85; border-radius:3px; background:' + color + '; ' + hd[1]; d.appendChild(h);
-      h.addEventListener('mousedown', ev => {
-        ev.preventDefault(); ev.stopPropagation(); const r0 = getR().slice(), sx = ev.clientX, sy = ev.clientY;
+    const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), T = coarse ? 30 : 10, C = coarse ? 28 : 14;
+    const drag = (el, mode) => {
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', ev => {
+        if (ev.button && ev.button !== 0) return; if (mode === 'move' && ev.target !== d) return;
+        ev.preventDefault(); ev.stopPropagation(); try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+        const r0 = getR().slice(), sx = ev.clientX, sy = ev.clientY;
         const mv = e2 => { const nr = r0.slice(), dx = (e2.clientX - sx) / SCALE, dy = (e2.clientY - sy) / SCALE;
-          if (hd[0] === 't') nr[1] = Math.max(0, Math.min(r0[3] - 20, r0[1] + dy)); if (hd[0] === 'b') nr[3] = Math.min(pageH, Math.max(r0[1] + 20, r0[3] + dy));
-          if (hd[0] === 'l') nr[0] = Math.max(0, Math.min(r0[2] - 20, r0[0] + dx)); if (hd[0] === 'r') nr[2] = Math.min(pageW, Math.max(r0[0] + 20, r0[2] + dx));
+          if (mode === 'move') { const w0 = r0[2] - r0[0], h0 = r0[3] - r0[1], nx = Math.min(Math.max(0, r0[0] + dx), Math.max(0, pageW - w0)), ny = Math.min(Math.max(0, r0[1] + dy), Math.max(0, pageH - h0)); nr[0] = nx; nr[1] = ny; nr[2] = nx + w0; nr[3] = ny + h0; }
+          else {
+            if (mode.indexOf('t') >= 0) nr[1] = Math.max(0, Math.min(r0[3] - 20, r0[1] + dy)); if (mode.indexOf('b') >= 0) nr[3] = Math.min(pageH, Math.max(r0[1] + 20, r0[3] + dy));
+            if (mode.indexOf('l') >= 0) nr[0] = Math.max(0, Math.min(r0[2] - 20, r0[0] + dx)); if (mode.indexOf('r') >= 0) nr[2] = Math.min(pageW, Math.max(r0[0] + 20, r0[2] + dx));
+          }
           setR(nr); px(d, nr); touched(); };
-        const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
-        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+        const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
       });
+    };
+    d.style.cursor = 'move'; drag(d, 'move');
+    [['t', 'left:0; right:0; top:-' + T / 2 + 'px; height:' + T + 'px; cursor:ns-resize;'], ['b', 'left:0; right:0; bottom:-' + T / 2 + 'px; height:' + T + 'px; cursor:ns-resize;'], ['l', 'top:0; bottom:0; left:-' + T / 2 + 'px; width:' + T + 'px; cursor:ew-resize;'], ['r', 'top:0; bottom:0; right:-' + T / 2 + 'px; width:' + T + 'px; cursor:ew-resize;']].forEach(hd => {
+      const h = document.createElement('div'); h.style.cssText = 'position:absolute; opacity:.85; border-radius:3px; background:' + color + '; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);
+    });
+    [['tl', 'left:-' + C / 2 + 'px; top:-' + C / 2 + 'px; cursor:nwse-resize;'], ['tr', 'right:-' + C / 2 + 'px; top:-' + C / 2 + 'px; cursor:nesw-resize;'], ['bl', 'left:-' + C / 2 + 'px; bottom:-' + C / 2 + 'px; cursor:nesw-resize;'], ['br', 'right:-' + C / 2 + 'px; bottom:-' + C / 2 + 'px; cursor:nwse-resize;']].forEach(hd => {
+      const h = document.createElement('div'); h.style.cssText = 'position:absolute; width:' + C + 'px; height:' + C + 'px; border-radius:50%; border:2px solid #fff; box-sizing:border-box; background:' + color + '; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);
     });
   };
   const box = (r, color, bg, label, z) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; z-index:' + z + '; border:2px solid ' + color + '; background:' + bg + ';'; px(d, r); d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:' + color + '; background:#fff9;">' + label + '</span>'; return d; };
@@ -67,7 +81,7 @@ async function openCropEditor(x, startNum, onDone) {
     await drawPage(view);
     ov.querySelector('.cr-n').textContent = edLab(cur.num); ov.querySelector('.cr-pg').textContent = view + ' / ' + nPages + '쪽';
     addb.style.background = drawing === 'extra' ? '#FFEDD5' : ''; ov.querySelector('.cr-redraw').style.background = drawing === 'main' ? '#FEE2E2' : ''; layer.style.cursor = drawing ? 'crosshair' : '';
-    help.textContent = drawing === 'main' ? '🖍 지금은 「빨간 네모」를 새로 그리는 중이에요. 이 문항이 있는 쪽을 열어 두고, 문제 전체를 마우스로 끌어서 네모를 그리세요. (기존 빨간 네모는 지워지고 새로 그린 것으로 바뀌어요)' : drawing ? '✏️ 지금은 「이어지는 부분」을 그리는 중이에요. 문항이 이어지는 쪽을 열어 두고, 그 부분을 마우스로 끌어서 네모를 그리세요. (다 그리면 자동으로 끝나요)' : '빨간 칸이 ' + cur.num + '번 문항 본문, 주황 칸은 ' + cur.num + '번에 이어 붙인 부분이에요. 굵은 가장자리 선을 끌어 맞추세요. 문항이 다른 단·다른 쪽으로 이어지면 「＋ 이어지는 부분 추가」를 누르고 이어지는 곳을 그리세요. 점선 칸은 다른 문항이에요(눌러서 고를 수 있어요).';
+    help.textContent = drawing === 'main' ? '🖍 지금은 「빨간 네모」를 새로 그리는 중이에요. 이 문항이 있는 쪽을 열어 두고, 문제 전체를 마우스(폰은 손가락)로 끌어서 네모를 그리세요. (기존 빨간 네모는 지워지고 새로 그린 것으로 바뀌어요)' : drawing ? '✏️ 지금은 「이어지는 부분」을 그리는 중이에요. 문항이 이어지는 쪽을 열어 두고, 그 부분을 마우스(폰은 손가락)로 끌어서 네모를 그리세요. (다 그리면 자동으로 끝나요)' : '빨간 칸이 ' + cur.num + '번 문항 본문, 주황 칸은 ' + cur.num + '번에 이어 붙인 부분이에요. 굵은 가장자리 선을 끌어 맞추세요. 문항이 다른 단·다른 쪽으로 이어지면 「＋ 이어지는 부분 추가」를 누르고 이어지는 곳을 그리세요. 점선 칸은 다른 문항이에요(눌러서 고를 수 있어요).';
     layer.innerHTML = '';
     qs.forEach(q => {
       if (q === cur) return;
@@ -84,19 +98,21 @@ async function openCropEditor(x, startNum, onDone) {
       if (ex.page !== view) return;
       const d = box(ex.rect, '#EA580C', 'rgba(234,88,12,.08)', edLab(cur.num) + ' 이어짐', 6); handles(d, () => get(cur).extra[i].rect, nr => { edit(cur).extra[i].rect = nr; }, '#EA580C');
       const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕ 이 부분 빼기'; del.style.cssText = 'position:absolute; right:4px; top:2px; font:700 12px sans-serif; padding:2px 8px; background:#fff; border:1px solid #EA580C; color:#C2410C; border-radius:5px; cursor:pointer;';
-      del.addEventListener('mousedown', e => e.stopPropagation()); del.addEventListener('click', () => { edit(cur).extra.splice(i, 1); touched(); paint(); }); d.appendChild(del); layer.appendChild(d);
+      del.addEventListener('pointerdown', e => e.stopPropagation()); del.addEventListener('click', () => { edit(cur).extra.splice(i, 1); touched(); paint(); }); d.appendChild(del); layer.appendChild(d);
     });
-    if (!layer.dataset.dr) {      // 이어지는 부분 그리기
+    layer.style.touchAction = drawing ? 'none' : 'pan-x pan-y';      // 그리는 중에만 손가락이 화면을 밀지 않고 네모를 그린다 (아니면 평소처럼 화면 밀기)
+    if (!layer.dataset.dr) {      // 새 빨간 네모·이어지는 부분 그리기 (마우스·손가락)
       layer.dataset.dr = '1';
-      layer.addEventListener('mousedown', ev => {
-        if (!drawing) return; ev.preventDefault(); const lr = layer.getBoundingClientRect(), x0 = ev.clientX - lr.left, y0 = ev.clientY - lr.top;
+      layer.addEventListener('pointerdown', ev => {
+        if (!drawing) return; ev.preventDefault(); try { layer.setPointerCapture(ev.pointerId); } catch (e) {}
+        const lr = layer.getBoundingClientRect(), x0 = ev.clientX - lr.left, y0 = ev.clientY - lr.top;
         const d = document.createElement('div'); d.style.cssText = 'position:absolute; border:2px dashed #EA580C; background:rgba(234,88,12,.1); pointer-events:none;'; layer.appendChild(d);
         const mv = e2 => { const x1 = e2.clientX - lr.left, y1 = e2.clientY - lr.top; d.style.left = Math.min(x0, x1) + 'px'; d.style.top = Math.min(y0, y1) + 'px'; d.style.width = Math.abs(x1 - x0) + 'px'; d.style.height = Math.abs(y1 - y0) + 'px'; };
-        const up = e2 => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up);
+        const up = e2 => { layer.removeEventListener('pointermove', mv); layer.removeEventListener('pointerup', up); layer.removeEventListener('pointercancel', up);
           const x1 = e2.clientX - lr.left, y1 = e2.clientY - lr.top, r = [Math.max(0, Math.min(x0, x1) / SCALE), Math.max(0, Math.min(y0, y1) / SCALE), Math.min(pageW, Math.max(x0, x1) / SCALE), Math.min(pageH, Math.max(y0, y1) / SCALE)];
           const mode = drawing; drawing = false; if (r[2] - r[0] < 20 || r[3] - r[1] < 12) { paint(); return; }
           if (mode === 'main') { const e0 = edit(cur); e0.rect = r; e0.page = view; e0.extra = []; } else edit(cur).extra.push({ page: view, rect: r }); touched(); paint(); };
-        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+        layer.addEventListener('pointermove', mv); layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
       });
     }
     const r = (g.page === view ? g.rect : (g.extra.find(e => e.page === view) || { rect: [0, 0, 0, 0] }).rect); body.scrollTop = Math.max(0, r[1] * SCALE - 80);
