@@ -642,3 +642,25 @@ async function driveDirectBlob(fileId, onProg) {
     return new Blob(chunks, { type: 'application/pdf' });
   } catch (e) { console.warn('driveDirectBlob', e); return null; }
 }
+
+// 화면 구석의 작은 진행 글자(「⏳ 원본 PDF 읽는 중...」「☁ 서버에 올리는 중...」 등)를 화면 가운데 큰 창으로도 보여 준다.
+// 영역 조정·답안 영역·강사용/학생용 PDF 다시 만들기처럼 몇 초~몇 분 걸리는 작업이 지금 돌아가는 중인지 한눈에 알 수 있게 한다.
+// 글자가 ✅·⚠️ 같은 결과로 바뀌거나 사라지면 창도 닫힌다. 창 바깥(어두운 곳)을 누르면 닫을 수 있다.
+(function () {
+  let on = false, shownText = '', since = 0, dismissed = '';
+  const SEL = '.rv-msg, .cr-msg, .ap-msg';
+  const isProg = function (t) { return t && t.length < 140 && /(\.\.\.|…)/.test(t) && !/^(✅|⚠️|👇|❌)/.test(t) && !/골라 주세요/.test(t); };
+  function scan() {
+    let txt = '';
+    try { const els = document.querySelectorAll(SEL); for (let i = 0; i < els.length; i++) { const t = (els[i].textContent || '').trim(); if (isProg(t)) { txt = t; break; } } } catch (e) {}
+    if (txt && txt === dismissed) txt = '';
+    if (!txt) { if (txt === '' && dismissed && !document.querySelector(SEL)) dismissed = ''; if (on) { on = false; busyEnd(); } return; }
+    if (txt !== shownText) { shownText = txt; since = Date.now(); }
+    else if (Date.now() - since > 600000) { dismissed = txt; if (on) { on = false; busyEnd(); } return; }      // 10분째 같은 글자면 멈춘 표시로 보고 닫는다
+    if (!on) { on = true; busyStart(txt); } else busyMsg(txt);
+  }
+  setInterval(scan, 500);
+  document.addEventListener('click', function (e) {
+    if (on && e.target && e.target.id === 'busy-box') { dismissed = shownText; on = false; busyEnd(); }
+  }, true);
+})();
