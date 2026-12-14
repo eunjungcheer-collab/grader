@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>기출 현황 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612142050">
+<link rel="stylesheet" href="css/style.css?v=202612142345">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <style>body{padding:10px 12px;max-width:none;} #cov-card{overflow-x:auto;} .gb{padding:6px 12px;font-size:13px;}</style>
 </head>
@@ -17,10 +17,10 @@
 </div>
 <div id="cov-card" class="card" style="padding:12px 14px;">학교 이름을 입력하세요.</div>
 <div class="hint" id="cov-msg" style="margin-top:6px;"></div>
-<script src="js/config.js?v=202612142050"></script>
-<script src="js/api.js?v=202612142050"></script>
-<script src="js/common.js?v=202612142050"></script>
-<script src="js/pdfui.js?v=202612142050"></script>
+<script src="js/config.js?v=202612142345"></script>
+<script src="js/api.js?v=202612142345"></script>
+<script src="js/common.js?v=202612142345"></script>
+<script src="js/pdfui.js?v=202612142345"></script>
 <script>
 requireLogin();
 let exams = [];
@@ -66,10 +66,10 @@ function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;
       const cell = {}; rows.forEach(r => { cell[r.y + '|' + r.gr + '|' + r.sem + '|' + r.kind] = 1; });
       const th = 'padding:5px 9px;border:1px solid #cbd5e1;background:#F1F5F9;font-size:13px;text-align:center;white-space:nowrap;', td = 'padding:5px 9px;border:1px solid #cbd5e1;text-align:center;font-weight:800;font-size:15px;';
       const gMsg = (gsel && !rows.length) ? '<div style="margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#FDECEA;color:#C1392B;font-weight:800;">❌ 「' + escapeHtml(qInp.value.trim()) + '」 ' + gsel + '학년 기출 시험지가 하나도 없어요</div>' : '';
-      let h = gMsg + '<div style="font-weight:800;margin-bottom:6px;">📋 「' + escapeHtml(qInp.value.trim()) + '」 기출 있는지 한눈에 보기 <span class="hint" style="font-weight:400;">(O 있음 · X 없음)</span></div><table style="border-collapse:collapse;"><tr><th style="' + th + '" rowspan="2">연도</th>' +
+      let h = gMsg + '<div style="font-weight:800;margin-bottom:6px;">📋 「' + escapeHtml(qInp.value.trim()) + '」 기출 있는지 한눈에 보기 <span class="hint" style="font-weight:400;">(O 있음 · X 없음)</span></div><table style="border-collapse:collapse;"><tr><th style="' + th + 'position:sticky;left:0;z-index:3;box-shadow:2px 0 0 #cbd5e1;" rowspan="2">연도</th>' +
         grades.map(g => '<th style="' + th + '" colspan="4">' + g + '학년</th>').join('') + '</tr><tr>' + cols.map(c => '<th style="' + th + '">' + c.g + '-' + c.sm + ' ' + c.k + '</th>').join('') + '</tr>';
       for (let y = y1; y >= y0; y--) {
-        h += '<tr><td style="' + th + '">' + y + '</td>' + cols.map(c => {
+        h += '<tr><td style="' + th + 'position:sticky;left:0;z-index:2;box-shadow:2px 0 0 #cbd5e1;">' + y + '</td>' + cols.map(c => {
           return cell[y + '|' + c.g + '|' + c.sm + '|' + c.k]
             ? '<td style="' + td + 'color:#1f6f4a;background:#E8F5EE;">O</td>'
             : (c.g === 3 && c.sm === 2 && c.k === '중간')      // 3학년 2학기는 중간고사를 안 봐서 비활성 칸으로 둔다 (등록된 게 있으면 위에서 O로 보인다)
@@ -95,9 +95,10 @@ function drawOverview() {
   const gsel = (st.grade && /[중고][1-3]/.test(st.grade)) ? +st.grade.slice(1) : 0, grades = gsel ? [gsel] : [1, 2, 3], cols = [];
   grades.forEach(g => [1, 2].forEach(sm => ['중간', '기말'].forEach(k => cols.push({ g: g, sm: sm, k: k }))));
   const th = 'padding:5px 8px;border:1px solid #cbd5e1;background:#F1F5F9;font-size:12px;text-align:center;white-space:nowrap;', td = 'padding:4px 7px;border:1px solid #cbd5e1;text-align:center;font-size:12px;font-weight:700;';
-  let h = '<div style="font-weight:800;margin-bottom:6px;">🏫 시험지를 등록한 학교 ' + names.length + '곳 전체 현황 <span class="hint" style="font-weight:400;">(칸 안은 등록한 연도 · 빈칸 = 없음 · 학교 이름을 누르면 그 학교 상세표)</span></div><table style="border-collapse:collapse;"><tr><th style="' + th + '" rowspan="2">학교</th><th style="' + th + '" rowspan="2">시험지</th>' + grades.map(g => '<th style="' + th + '" colspan="4">' + g + '학년</th>').join('') + '<th style="' + th + '" rowspan="2">못 읽음</th></tr><tr>' + cols.map(c => '<th style="' + th + '">' + c.sm + '학기 ' + c.k + '</th>').join('') + '</tr>';
+  const stk = 'position:sticky;left:0;z-index:2;box-shadow:2px 0 0 #cbd5e1;';      // 옆으로 넘겨도 학교 이름 칸은 왼쪽에 고정
+  let h = '<div style="font-weight:800;margin-bottom:6px;">🏫 시험지를 등록한 학교 ' + names.length + '곳 전체 현황 <span class="hint" style="font-weight:400;">(칸 안은 등록한 연도 · 빈칸 = 없음 · 학교 이름을 누르면 그 학교 상세표)</span></div><table style="border-collapse:collapse;"><tr><th style="' + th + stk + 'z-index:3;" rowspan="2">학교</th><th style="' + th + '" rowspan="2">시험지</th>' + grades.map(g => '<th style="' + th + '" colspan="4">' + g + '학년</th>').join('') + '<th style="' + th + '" rowspan="2">못 읽음</th></tr><tr>' + cols.map(c => '<th style="' + th + '">' + c.sm + '학기 ' + c.k + '</th>').join('') + '</tr>';
   names.forEach(n => { const o = by[n];
-    h += '<tr><td style="' + th + 'font-size:13px;font-weight:800;cursor:pointer;color:#1F3A6B;text-decoration:underline;" data-school="' + escapeHtml(n) + '">' + escapeHtml(n) + '</td><td style="' + td + '">' + o.n + '</td>' + cols.map(c => { const ys = o.cells[c.g + '|' + c.sm + '|' + c.k];
+    h += '<tr><td style="' + th + stk + 'font-size:13px;font-weight:800;cursor:pointer;color:#1F3A6B;text-decoration:underline;" data-school="' + escapeHtml(n) + '">' + escapeHtml(n) + '</td><td style="' + td + '">' + o.n + '</td>' + cols.map(c => { const ys = o.cells[c.g + '|' + c.sm + '|' + c.k];
       return ys ? '<td style="' + td + 'color:#1f6f4a;background:#E8F5EE;" title="' + ys.join(', ') + '">' + Array.from(new Set(ys)).sort().map(y => String(y).slice(2)).join('·') + '</td>' : ((c.g === 3 && c.sm === 2 && c.k === '중간') ? '<td style="' + td + 'background:#E5E7EB;"></td>' : '<td style="' + td + '"></td>'); }).join('') + '<td style="' + td + (o.unread.length ? 'color:#B45309;" title="' + escapeHtml(o.unread.join('\n')) + '">' + o.unread.length : '">') + '</td></tr>'; });
   h += '</table>';
   const un = []; names.forEach(n => by[n].unread.forEach(t => un.push(n + ' — ' + t)));
