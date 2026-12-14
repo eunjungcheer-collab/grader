@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150110">
+<link rel="stylesheet" href="css/style.css?v=202612150230">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,15 +40,16 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612150110"></script>
-<script src="js/api.js?v=202612150110"></script>
-<script src="js/common.js?v=202612150110"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612150110"></script>
-<script src="js/vendor/pdf.min.js?v=202612150110"></script>
-<script src="js/printpdf.js?v=202612150110"></script>
-<script src="js/pdfui.js?v=202612150110"></script>
-<script src="js/pdfview.js?v=202612150110"></script>
-<script src="js/bankcore.js?v=202612150110"></script>
+<script src="js/config.js?v=202612150230"></script>
+<script src="js/api.js?v=202612150230"></script>
+<script src="js/common.js?v=202612150230"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150230"></script>
+<script src="js/vendor/pdf.min.js?v=202612150230"></script>
+<script src="js/printpdf.js?v=202612150230"></script>
+<script src="js/pdfui.js?v=202612150230"></script>
+<script src="js/regioneditors.js?v=202612150230"></script>
+<script src="js/pdfview.js?v=202612150230"></script>
+<script src="js/bankcore.js?v=202612150230"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -805,13 +806,84 @@ function drawGrid(exam) {
   $('ac-qs').innerHTML = '<div class="card" style="line-height:2.3;"><h3 style="margin:0 0 6px;">현재 정답표</h3><div style="display:flex;flex-wrap:wrap;gap:6px 12px;">' + gridHtml(exam, true) + '</div></div>';
   saveBar(exam, []);
 }
+// ── 이 화면에서 바로 문제 영역·답안 영역 고치기 (시험지 등록 화면의 「영역 조정」과 같은 창을 쓴다) ──
+const EDC = {};
+const acRegLoad = (k, id) => { try { return JSON.parse(localStorage.getItem('qr_reg_' + k + '_' + id) || '{}') || {}; } catch (e) { return {}; } };
+const acRegSave = (k, id, n, v) => {      // 등록 화면과 같은 곳(이 컴퓨터 + 서버)에 영역을 기억해 두므로, 어느 화면에서 열어도 고친 영역이 보인다
+  try { const o = acRegLoad(k, id); o[n] = v; localStorage.setItem('qr_reg_' + k + '_' + id, JSON.stringify(o)); } catch (e) {}
+  try { callApi('saveExamRegions', { password: getTeacherPassword(), id: id, kind: k, n: n, value: v }).catch(() => {}); } catch (e) {}
+};
+async function acUngz(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function acEdCtx(exam, say) {
+  const key = String(exam.id); if (EDC[key]) return EDC[key];
+  const fid = (String(exam.pdfUrl || '').match(/[?&]id=([^&]+)/) || [])[1]; if (!fid) throw new Error('이 시험지에는 올려 둔 PDF가 없어요.');
+  setupPdfJs(); say('⏳ 시험지 PDF를 받는 중...');
+  const blob = await driveDirectBlob(fid, (g, t) => { if (t) say('⏳ 시험지 PDF를 받는 중... ' + Math.floor(g / t * 100) + '%'); });
+  if (!blob) throw new Error('PDF를 받지 못했어요');
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  try { const o = await callApi('getExamOcr', { password: getTeacherPassword(), id: exam.id }); if (o && o.ok && o.text) { const v = JSON.parse(await acUngz(o.text)); if (v && v.f) await BankCore.ocrCacheLoad(v.f); } } catch (e) {}      // 다른 곳에서 읽어 둔 글자가 있으면 다시 읽지 않는다
+  say('⏳ 문항 위치를 찾는 중... (몇 초 걸려요)'); const sc = await BankCore.scanPdf(doc);
+  try {      // 예전에 고쳐 둔 영역(서버)을 먼저 적용
+    const r = await callApi('getExamRegions', { password: getTeacherPassword(), id: exam.id }), rg = (r && r.ok && r.regions) || {};
+    const sq = rg.q || {}; Object.keys(sq).forEach(n => { const q = sc.questions.find(z => z.num === +n); if (q && sq[n] && sq[n].rect) { q.rect = sq[n].rect.slice(); if (sq[n].extra && sq[n].extra.length) q.extra = sq[n].extra.map(e => ({ page: e.page, rect: e.rect.slice() })); else delete q.extra; } });
+    const sa = rg.a || {}; sc.explanations = sc.explanations || {}; Object.keys(sa).forEach(n => { if (sa[n] && sa[n].length) sc.explanations[n] = { segments: sa[n].map(s => ({ page: s.page, rect: s.rect.slice() })), numRect: null, manual: true }; });
+  } catch (e) {}
+  const RCm = {}, rcBankQ = q => RCm['q' + q.num] || (RCm['q' + q.num] = BankCore.renderQuestion(doc, q, BankCore.CROP_SCALE, true, true));
+  const thumbOf = c => { const k = Math.min(1, 160 / c.width), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k)); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.6); };
+  const shim = { document: document, BankCore: BankCore, eval: e => { if (e === 'scanned') return sc; if (e === 'pdfInfo') return { doc: doc }; if (e === 'rcBankQ') return rcBankQ; if (e === 'thumbOf') return thumbOf; if (e === 'rcClear()') { Object.keys(RCm).forEach(k => delete RCm[k]); return; } throw new Error('지원하지 않는 값: ' + e); } };
+  return (EDC[key] = { shim: shim, sc: sc, doc: doc, rcBankQ: rcBankQ });
+}
+async function acEdit(exam, found, n, mode, card) {
+  const msgEl = card.querySelector('.ed-msg'), say = m => { if (msgEl) msgEl.textContent = m; }, btns = card.querySelectorAll('.ed-crop,.ed-pick');
+  const qidOf = k => { const f = (found || []).find(z => z.q && z.slot.k === 1 && z.slot.start === k); return f ? f.q.id : null; };
+  const cardOf = k => { const f = (found || []).find(z => z.slot.start === k); return f ? document.querySelector('.ac-q[data-k="' + f.k + '"]') : null; };
+  btns.forEach(b => b.disabled = true);
+  try {
+    const ctx = await acEdCtx(exam, say); say('');
+    const a = exam.answers || [], tot = a.length; let k0 = tot; while (k0 > 0 && a[k0 - 1] === '-') k0--;
+    window.__edEssay = Array.from({ length: tot - k0 }, (_, i) => k0 + 1 + i);
+    const bankIds = {}; for (let i = 1; i <= tot; i++) { const q = qidOf(i); if (q) bankIds[i] = q; }
+    const x = { id: exam.id, title: exam.title, answers: a.slice(), essay: window.__edEssay.slice(), qthumb: {}, bankIds: bankIds, fr: { contentWindow: ctx.shim } };
+    if (mode === 'crop') {
+      await openCropEditor(x, n, async nums => {
+        let ok = 0, bad = [];
+        for (const k of nums) {
+          const qid = qidOf(k), q = ctx.sc.questions.find(z => z.num === k);
+          if (!qid || !q) { bad.push(numName(exam, k) + '(문제은행에 이 문항이 없어요)'); continue; }
+          try {
+            say('☁ ' + numName(exam, k) + ' 문제 그림을 서버에 올리는 중...'); const c = await ctx.rcBankQ(q), nr = relNum(q, c);
+            const r = await callApi('updateQuestion', { password: getTeacherPassword(), id: qid, imgBase64: BankCore.canvasToBase64(c), numRect: nr });
+            if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패');
+            acRegSave('q', exam.id, k, { rect: q.rect, extra: q.extra || [] }); ok++;
+            const cd = cardOf(k), im = cd && cd.querySelector(':scope > img'); if (im) im.src = c.toDataURL('image/jpeg', 0.85);
+          } catch (e) { bad.push(numName(exam, k) + '(' + (e.message || e) + ')'); }
+        }
+        BANK = null; say((ok ? '✅ 문제 그림 ' + ok + '개를 고쳐 저장했어요' : '') + (bad.length ? ' ⚠️ 못 저장: ' + bad.join(', ') : ''));
+      });
+    } else {
+      await openAnswerPicker(x, n, async (k, url) => {
+        const qid = qidOf(k), ex = ctx.sc.explanations && ctx.sc.explanations[k];
+        try {
+          if (!ex) throw new Error('고른 영역이 없어요');
+          say('☁ ' + numName(exam, k) + ' 답안 그림을 서버에 올리는 중...'); const c = await BankCore.renderExplanation(ctx.doc, ex, 2.2);
+          if (qid) { const r = await callApi('updateQuestion', { password: getTeacherPassword(), id: qid, explBase64: BankCore.canvasToBase64(c), answer: '-' }); if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패'); }
+          acRegSave('a', exam.id, k, ex.segments); BANK = null;
+          const cd = cardOf(k), box = cd && cd.querySelector('.ex-box'); if (box) box.innerHTML = '<img alt="해설" src="' + c.toDataURL('image/jpeg', 0.85) + '">';
+          say('✅ ' + numName(exam, k) + ' 답안 그림을 고쳐 저장했어요' + (qid ? '' : ' (문제은행에 이 문항이 없어 시험지 영역만 기억했어요)'));
+        } catch (e) { say('⚠️ ' + numName(exam, k) + ' ' + (e.message || e)); }
+      });
+    }
+  } catch (e) { say('⚠️ ' + (e.message || e)); }
+  btns.forEach(b => b.disabled = false);
+}
 function drawCards(exam, found, onlySus) {
   const qs = $('ac-qs'), shown = found.filter(f => !onlySus || f.mc || f.weak);
   qs.innerHTML = shown.length ? shown.map(f => {
     const nums = []; for (let j = f.slot.start - 1; j < f.slot.start - 1 + f.slot.k; j++) if (exam.answers[j] === '-') nums.push(j + 1);
     return '<div class="ac-q' + (f.mc || f.weak ? ' sus' : '') + '" data-k="' + f.k + '"><div class="hd"><b style="font-size:17px;">' + nums.map(x => numName(exam, x)).join('·').replace(/번·/g, '·') + (subjIdx(exam, nums[0]) ? '' : '') + '</b>' + (f.mc ? '<span class="ac-lv hi">보기 ①~⑤ 있음</span>' : f.weak ? '<span class="ac-lv mid">보기 일부만 읽힘 (약한 후보)</span>' : '<span class="ac-lv lo">보기 없음</span>')
       + nums.map(n => '<label>정답 <input class="ai" data-n="' + n + '" placeholder="-" inputmode="numeric"></label>').join('')
-      + (f.q && f.q.explFileId ? '<button type="button" class="btn outline ex-btn" style="padding:5px 10px;font-size:13px;">해설 보기</button>' : '') + '</div>'
+      + (f.q && f.q.explFileId ? '<button type="button" class="btn outline ex-btn" style="padding:5px 10px;font-size:13px;">해설 보기</button>' : '')
+      + (exam.pdfUrl && nums.length ? '<button type="button" class="btn outline ed-crop" data-n="' + nums[0] + '" style="padding:5px 10px;font-size:13px;">✂ 문제 영역 수정</button><button type="button" class="btn outline ed-pick" data-n="' + nums[0] + '" style="padding:5px 10px;font-size:13px;">🖍 답안 영역 수정</button><span class="hint ed-msg"></span>' : '') + '</div>'
       + (f.b64 ? '<img alt="" src="data:image/png;base64,' + f.b64 + '">' : '') + '<div class="ex-box"></div></div>';
   }).join('') : '<p class="muted">표시할 문항이 없어요.</p>';
   qs.querySelectorAll('.ex-btn').forEach(b => b.addEventListener('click', async () => {
@@ -820,6 +892,7 @@ function drawCards(exam, found, onlySus) {
     ex.innerHTML = '<span class="hint">해설을 불러오는 중...</span>';
     try { const im = (await getImgs([f.q.explFileId]))[0]; ex.innerHTML = '<img alt="해설" src="data:image/png;base64,' + im.base64 + '">'; } catch (e) { ex.innerHTML = '<span class="hint">해설을 불러오지 못했어요</span>'; }
   }));
+  qs.querySelectorAll('.ed-crop,.ed-pick').forEach(b => b.addEventListener('click', () => acEdit(exam, found, +b.getAttribute('data-n'), b.classList.contains('ed-crop') ? 'crop' : 'pick', b.closest('.ac-q'))));
   qs.querySelectorAll('input.ai').forEach(i => i.addEventListener('input', () => i.closest('.ac-q').classList.toggle('chg', !!i.value.trim())));
   saveBar(exam, found);
 }

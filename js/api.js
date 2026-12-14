@@ -648,7 +648,7 @@ async function driveDirectBlob(fileId, onProg) {
 // 글자가 ✅·⚠️ 같은 결과로 바뀌거나 사라지면 창도 닫힌다. 창 바깥(어두운 곳)을 누르면 닫을 수 있다.
 (function () {
   let on = false, shownText = '', since = 0, dismissed = '';
-  const SEL = '.rv-msg, .cr-msg, .ap-msg';
+  const SEL = '.rv-msg, .cr-msg, .ap-msg, .ed-msg';
   const isProg = function (t) { return t && t.length < 140 && /(\.\.\.|…)/.test(t) && !/^(✅|⚠️|👇|❌)/.test(t) && !/골라 주세요/.test(t); };
   function scan() {
     let txt = '';
