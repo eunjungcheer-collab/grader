@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150415">
+<link rel="stylesheet" href="css/style.css?v=202612150445">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,16 +40,16 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612150415"></script>
-<script src="js/api.js?v=202612150415"></script>
-<script src="js/common.js?v=202612150415"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612150415"></script>
-<script src="js/vendor/pdf.min.js?v=202612150415"></script>
-<script src="js/printpdf.js?v=202612150415"></script>
-<script src="js/pdfui.js?v=202612150415"></script>
-<script src="js/regioneditors.js?v=202612150415"></script>
-<script src="js/pdfview.js?v=202612150415"></script>
-<script src="js/bankcore.js?v=202612150415"></script>
+<script src="js/config.js?v=202612150445"></script>
+<script src="js/api.js?v=202612150445"></script>
+<script src="js/common.js?v=202612150445"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150445"></script>
+<script src="js/vendor/pdf.min.js?v=202612150445"></script>
+<script src="js/printpdf.js?v=202612150445"></script>
+<script src="js/pdfui.js?v=202612150445"></script>
+<script src="js/regioneditors.js?v=202612150445"></script>
+<script src="js/pdfview.js?v=202612150445"></script>
+<script src="js/bankcore.js?v=202612150445"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -393,6 +393,39 @@ async function unitsUi(exam) {
       refreshSubSelect(ss, ent, keep); persist(unit, keep, 'unit');
     });
   });
+  // ── 한꺼번에 지정: 시험지 등록 화면처럼 단원·소단원을 하나 골라 번호 구간(예: 1~10번) 또는 시험지 전체에 한 번에 적용 ──
+  { const card = host.querySelector('details > .card'); if (card) {
+      const g0 = (rows[0] && rows[0].grade) || '';
+      card.insertAdjacentHTML('afterbegin', '<div class="ac-bulk" style="margin:0 0 8px;padding:10px 12px;border:2px solid #1D4ED8;border-radius:10px;background:#EFF6FF;">'
+        + '<div style="font-weight:800;margin-bottom:6px;">📚 한꺼번에 지정 <span class="hint" style="font-weight:400;">단원·소단원을 하나 골라서 번호 구간(예: 1~10번)에 적용해요</span></div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select class="bu" style="max-width:260px;">' + unitSelectOptions(g0, '', g0) + '</select><span class="bsw"><select class="bs" style="max-width:260px;"></select></span></div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">📏 구간 <input type="number" class="b1" min="1" max="' + lines.length + '" value="1" style="width:70px;margin:0;padding:5px 8px;"> 번 ~ <input type="number" class="b2" min="1" max="' + lines.length + '" placeholder="끝" style="width:70px;margin:0;padding:5px 8px;"> 번 <button type="button" class="btn bb" style="padding:5px 12px;">이 구간에 적용</button><button type="button" class="btn outline ball" style="padding:5px 12px;">이 시험지 전체에 적용</button></div>'
+        + '<div class="hint bm" style="margin-top:6px;font-weight:700;"></div></div>');
+      const bu = card.querySelector('.bu'), bs = card.querySelector('.bs'), bm = card.querySelector('.bm'), b1 = card.querySelector('.b1'), b2 = card.querySelector('.b2');
+      const bgrade = () => { const o = bu.selectedOptions[0]; return (o && o.dataset.g) || g0; };
+      refreshSubSelect(bs, null, ''); card.querySelector('.bsw').style.display = 'none';
+      bu.addEventListener('change', () => { const ent = tocEntryFor(bgrade(), bu.value.trim()); refreshSubSelect(bs, ent, ''); card.querySelector('.bsw').style.display = (ent && (ent.subs || []).length) ? '' : 'none'; });
+      const apply = async (from, to) => {
+        const unit = bu.value.trim(), sub = bs.value || '', grade = bgrade();
+        if (!unit) { bm.style.color = '#B91C1C'; bm.textContent = '⚠️ 먼저 위에서 단원을 골라 주세요.'; return; }
+        const targets = [], seenId = {}; lines.forEach(l => { if (l.q && l.n >= from && l.n <= to && !seenId[l.q.id]) { seenId[l.q.id] = 1; targets.push(l.q); } });
+        if (!targets.length) { bm.style.color = '#B91C1C'; bm.textContent = '⚠️ 이 구간에 문제은행 문항이 없어요.'; return; }
+        if (!confirm(from + '~' + to + '번 ' + targets.length + '문항을\n「' + unit + '」' + (sub ? ' › ' + sub : '') + '로 바꿀까요?')) return;
+        const btns = card.querySelectorAll('.ac-bulk button'); btns.forEach(b => b.disabled = true); bm.style.color = ''; bm.textContent = '⏳ ' + targets.length + '문항 저장하는 중...';
+        const ups = targets.map(q => ({ id: q.id, unit: unit, sub: sub, grade: grade, auto: (((q.auto || 0) & ~(q.unit === unit ? 0 : 2)) & (sub ? 3 : 2)) }));
+        try {
+          let r = null; for (let at = 0; at < 3; at++) { try { r = await callApi('updateQuestions', { password: getTeacherPassword(), updates: ups }); if (r && r.ok) break; } catch (e) { r = null; } await new Promise(z => setTimeout(z, 1200)); }
+          if (!r || !r.ok) throw new Error((r && r.error) || '저장하지 못했어요');
+          targets.forEach(q => { const u = ups.find(z => z.id === q.id); q.unit = unit; q.sub = sub; q.grade = grade; q.auto = u.auto; });
+          host.querySelectorAll('.ac-urow').forEach(el2 => { const q = targets.find(x => String(x.id) === el2.getAttribute('data-id')); if (!q) return; const u2 = el2.querySelector('.u'), s2 = el2.querySelector('.subsel'); setUnitSelect(u2, unit, grade); refreshSubSelect(s2, tocEntryFor(grade, unit), sub); el2.style.background = ''; });
+          markDone(exam.id); markOk(exam, true); syncTitle(); verify();
+          bm.style.color = '#166534'; bm.textContent = '✅ ' + from + '~' + to + '번 ' + targets.length + '문항을 「' + unit + '」' + (sub ? ' › ' + sub : '') + '로 지정했어요';
+        } catch (e) { bm.style.color = '#B91C1C'; bm.textContent = '⚠️ ' + (e.message || e); }
+        btns.forEach(b => b.disabled = false);
+      };
+      card.querySelector('.bb').addEventListener('click', () => { const f = Math.max(1, parseInt(b1.value, 10) || 1), t = Math.min(lines.length, parseInt(b2.value, 10) || lines.length); apply(Math.min(f, t), Math.max(f, t)); });
+      card.querySelector('.ball').addEventListener('click', () => apply(1, lines.length));
+  } }
 }
 function ansFileUi(exam) {
   ansFileObj = null;
