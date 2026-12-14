@@ -50,7 +50,7 @@ async function openCropEditor(x, startNum, onDone) {
   // 네모 손잡이: 네 가장자리(위·아래·왼쪽·오른쪽)와 네 모서리를 끌어 늘이고 줄이며, 네모 안쪽을 끌면 통째로 옮긴다. 마우스·손가락(터치) 모두 된다.
   // getR/setR 로 대상 칸(본문 또는 이어지는 부분)의 좌표를 읽고 쓴다
   const handles = (d, getR, setR, color) => {
-    const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), T = coarse ? 30 : 10, C = coarse ? 28 : 14;
+    const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), T = coarse ? 30 : 10, C = coarse ? 20 : 11;
     const drag = (el, mode) => {
       el.style.touchAction = 'none';
       el.addEventListener('pointerdown', ev => {
@@ -70,13 +70,13 @@ async function openCropEditor(x, startNum, onDone) {
     };
     d.style.cursor = 'move'; drag(d, 'move');
     [['t', 'left:0; right:0; top:-' + T / 2 + 'px; height:' + T + 'px; cursor:ns-resize;'], ['b', 'left:0; right:0; bottom:-' + T / 2 + 'px; height:' + T + 'px; cursor:ns-resize;'], ['l', 'top:0; bottom:0; left:-' + T / 2 + 'px; width:' + T + 'px; cursor:ew-resize;'], ['r', 'top:0; bottom:0; right:-' + T / 2 + 'px; width:' + T + 'px; cursor:ew-resize;']].forEach(hd => {
-      const h = document.createElement('div'); h.style.cssText = 'position:absolute; opacity:.85; border-radius:3px; background:' + color + '; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);
+      const h = document.createElement('div'); h.style.cssText = 'position:absolute; background:transparent; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);      // 눈에 안 보이는 넓은 터치 영역
     });
     [['tl', 'left:-' + C / 2 + 'px; top:-' + C / 2 + 'px; cursor:nwse-resize;'], ['tr', 'right:-' + C / 2 + 'px; top:-' + C / 2 + 'px; cursor:nesw-resize;'], ['bl', 'left:-' + C / 2 + 'px; bottom:-' + C / 2 + 'px; cursor:nesw-resize;'], ['br', 'right:-' + C / 2 + 'px; bottom:-' + C / 2 + 'px; cursor:nwse-resize;']].forEach(hd => {
-      const h = document.createElement('div'); h.style.cssText = 'position:absolute; width:' + C + 'px; height:' + C + 'px; border-radius:50%; border:2px solid #fff; box-sizing:border-box; background:' + color + '; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);
+      const h = document.createElement('div'); h.style.cssText = 'position:absolute; width:' + C + 'px; height:' + C + 'px; border-radius:50%; border:1px solid #fff; box-sizing:border-box; background:' + color + '; opacity:.9; ' + hd[1]; d.appendChild(h); drag(h, hd[0]);
     });
   };
-  const box = (r, color, bg, label, z) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; z-index:' + z + '; border:2px solid ' + color + '; background:' + bg + ';'; px(d, r); d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:' + color + '; background:#fff9;">' + label + '</span>'; return d; };
+  const box = (r, color, bg, label, z) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; z-index:' + z + '; border:1px solid ' + color + '; background:' + bg + ';'; px(d, r); d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:' + color + '; background:#fff9;">' + label + '</span>'; return d; };
   const paint = async () => {
     await drawPage(view);
     ov.querySelector('.cr-n').textContent = edLab(cur.num); ov.querySelector('.cr-pg').textContent = view + ' / ' + nPages + '쪽';
