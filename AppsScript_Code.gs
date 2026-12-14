@@ -371,6 +371,8 @@ function replaceExamFromRegistration_(p) {
 function actionCreateExam_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   if (p.replaceId) return replaceExamFromRegistration_(p);
+  // 같은 번호(id)로 이미 등록돼 있으면 다시 만들지 않고 그 결과를 돌려준다 — 인터넷이 끊겨 응답을 못 받고 다시 보낸 경우에 시험지가 두 개 생기지 않게
+  try { const f0 = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_EXAMS), l0 = f0.getLastRow(); if (p.id && l0 >= 2) { const ids0 = f0.getRange(2, 1, l0 - 1, 1).getValues(); for (let q = 0; q < ids0.length; q++) if (String(ids0[q][0]) === String(p.id)) { const row0 = f0.getRange(q + 2, 1, 1, 6).getValues()[0]; return { ok: true, id: p.id, pdfUrl: String(row0[5] || ''), relinkedOldQr: 0, already: true }; } } } catch (e) {}
   let fileId = '', pdfUrl = '';
   if (p.pdfBase64) {
     const folder = getOrCreateFolder_();

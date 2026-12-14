@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612132235">
+<link rel="stylesheet" href="css/style.css?v=202612141700">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612132235"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612132235"></script>
-<script src="js/printpdf.js?v=202612132235"></script>
-<script src="js/vendor/pdf.min.js?v=202612132235"></script>
-<script src="js/config.js?v=202612132235"></script>
-<script src="js/api.js?v=202612132235"></script>
-<script src="js/common.js?v=202612132235"></script>
-<script src="js/ocr.js?v=202612132235"></script>
-<script src="js/bankcore.js?v=202612132235"></script>
-<script src="js/pdfui.js?v=202612132235"></script>
-<script src="js/pdfview.js?v=202612132235"></script>
+<script src="js/vendor/qrcode.min.js?v=202612141700"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612141700"></script>
+<script src="js/printpdf.js?v=202612141700"></script>
+<script src="js/vendor/pdf.min.js?v=202612141700"></script>
+<script src="js/config.js?v=202612141700"></script>
+<script src="js/api.js?v=202612141700"></script>
+<script src="js/common.js?v=202612141700"></script>
+<script src="js/ocr.js?v=202612141700"></script>
+<script src="js/bankcore.js?v=202612141700"></script>
+<script src="js/pdfui.js?v=202612141700"></script>
+<script src="js/pdfview.js?v=202612141700"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -2841,11 +2841,22 @@ $('new-exam-form').addEventListener('submit', async function (e) {
     mark('exam0');
     const bankP = $('save-to-bank').checked ? runBank() : null;
     if (bankP) bankP.catch(() => {});
-    const res = await callApi('createExam', {
-      password: getTeacherPassword(), id: examId, title: title, answers: answers,
-      pdfBase64: pdfBase64, filename: title, questionTexts: questionTexts, replaceId: replacing,
-      essayNums: essayNumsOrNull() === null ? undefined : essayNumsOrNull(),
-    });
+    // PDF가 커서 전송이 한 번 끊겨도 자동으로 다시 보낸다 (서버는 같은 id를 두 번 만들지 않는다). 안 되면 마지막 오류를 그대로 보여 준다
+    let res = null;
+    for (let att = 0; att < 4; att++) {
+      try {
+        res = await callApi('createExam', {
+          password: getTeacherPassword(), id: examId, title: title, answers: answers,
+          pdfBase64: pdfBase64, filename: title, questionTexts: questionTexts, replaceId: replacing,
+          essayNums: essayNumsOrNull() === null ? undefined : essayNumsOrNull(),
+        });
+        break;
+      } catch (e) {
+        if (att >= 3 || !/서버에 연결하지 못했어요|서버 요청에 실패|SyntaxError|JSON/.test(String(e && e.message))) throw e;
+        updateSpinner('인터넷이 잠깐 끊겼어요. 다시 보내는 중... (' + (att + 2) + '/4)');
+        await new Promise(r => setTimeout(r, 2000 * (att + 1)));
+      }
+    }
     if (replacing && res.ok) {      // 정답 점검에서 다시 올린 시험지는 정답 점검 목록에서 「수정함」+「확인함」으로 표시한다
       try { const d = new Date().toISOString().slice(0, 10), a = JSON.parse(localStorage.getItem('ac_done') || '{}') || {}, k = JSON.parse(localStorage.getItem('ac_ok') || '{}') || {}; a[String(replacing)] = d; k[String(replacing)] = d; localStorage.setItem('ac_done', JSON.stringify(a)); localStorage.setItem('ac_ok', JSON.stringify(k)); callApi('markExam', { password: getTeacherPassword(), id: String(replacing), ok: d, done: d }).catch(() => {}); } catch (e) {}
       REPLACE_ID = '';
