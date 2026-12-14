@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612142345">
+<link rel="stylesheet" href="css/style.css?v=202612150030">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,15 +40,15 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612142345"></script>
-<script src="js/api.js?v=202612142345"></script>
-<script src="js/common.js?v=202612142345"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612142345"></script>
-<script src="js/vendor/pdf.min.js?v=202612142345"></script>
-<script src="js/printpdf.js?v=202612142345"></script>
-<script src="js/pdfui.js?v=202612142345"></script>
-<script src="js/pdfview.js?v=202612142345"></script>
-<script src="js/bankcore.js?v=202612142345"></script>
+<script src="js/config.js?v=202612150030"></script>
+<script src="js/api.js?v=202612150030"></script>
+<script src="js/common.js?v=202612150030"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150030"></script>
+<script src="js/vendor/pdf.min.js?v=202612150030"></script>
+<script src="js/printpdf.js?v=202612150030"></script>
+<script src="js/pdfui.js?v=202612150030"></script>
+<script src="js/pdfview.js?v=202612150030"></script>
+<script src="js/bankcore.js?v=202612150030"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -271,7 +271,7 @@ async function fillMissing(exam, miss, msgEl, btnEl) {
     let snap = null; try { snap = JSON.parse(localStorage.getItem('ac_redo_' + exam.id) || 'null'); } catch (e) {}
     if (!snap || !snap.q) { try { const sv = await callApi('getRedoUnits', { password: getTeacherPassword(), id: exam.id }); if (sv && sv.ok && sv.units && sv.units.q) snap = sv.units; } catch (e) {} }
     let fromSnap = 0;
-    const picks = [], notFound = [], skipped = [], gapMade = [];
+    const picks = [], notFound = [], skipped = [], gapMade = [], linkTexts = {};
     for (const n of miss) {
       let q = sc.questions.find(x => x.num === n);
       if (!q) {      // 번호를 못 찾았어도, 앞·뒤 문항 위치로 빠진 칸을 짐작해서 그 자리를 이 문항으로 자른다 (2단 편집도 처리)
@@ -280,7 +280,7 @@ async function fillMissing(exam, miss, msgEl, btnEl) {
       }
       if (!q) { notFound.push(n); continue; }
       const tp = await BankCore.textPreviewQ(doc, q, 240);
-      if (dupKey(tp).length >= 25 && keys.has(dupKey(tp))) { skipped.push(n); continue; }
+      if (dupKey(tp).length >= 25 && keys.has(dupKey(tp))) { skipped.push(n); linkTexts[n] = String(tp).replace(/\s+/g, ' ').trim().slice(0, 240); continue; }
       const nb = near(n), ex = sc.explanations && sc.explanations[n], sr = snap && snap.q && snap.q[n];
       if (sr && sr.unit) fromSnap++;
       picks.push({ q: q, ex: ex, rec: { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), unit: (sr && sr.unit) || nb.unit || '(단원 미지정)', sub: (sr && sr.unit && sr.sub) || '', auto: (sr && sr.unit) ? 0 : 2, grade: (sr && sr.unit && sr.grade) || nb.grade || '', kind: nb.kind || '', school: nb.school || '', year: nb.year || '', answer: String(exam.answers[n - 1] == null ? '' : exam.answers[n - 1]), source: exam.title, textPreview: tp, num: n, difficulty: '', diffScore: null } });
@@ -301,9 +301,11 @@ async function fillMissing(exam, miss, msgEl, btnEl) {
       if (!res || !res.ok) throw new Error((err && err.message) || '저장 실패');
       saved += payload.length;
     }
-    BANK = null; delete SCAN[String(exam.id)]; if (saved) { markDone(exam.id); markOk(exam, true); }
+    // 이미 문제은행에 있던 같은 문항(다른 시험지 이름으로 저장된 것)은 새로 만들지 않고, 이 시험지의 해당 번호와 이어 둔다 → 다음부터 「빠진 번호」로 안 잡힌다
+    if (Object.keys(linkTexts).length) { try { const r = await callApi('setExamQuestionTexts', { password: getTeacherPassword(), id: exam.id, items: linkTexts }); if (r && r.ok) { const a = (exam.questionTexts || []).slice(); Object.keys(linkTexts).forEach(k => { while (a.length < +k) a.push(''); a[+k - 1] = linkTexts[k]; }); exam.questionTexts = a; } } catch (e) {} }
+    BANK = null; delete SCAN[String(exam.id)]; if (saved || Object.keys(linkTexts).length) { markDone(exam.id); markOk(exam, true); }
     const rest = notFound.concat(skipped);
-    say('✅ ' + saved + '문항을 채웠어요' + (notFound.length ? ' · PDF에서 못 찾은 번호: ' + notFound.join(', ') + '번' : '') + (skipped.length ? ' · 이미 같은 문항이 있어 건너뜀: ' + skipped.join(', ') + '번' : '') + (fromSnap ? '. 예전에 적어 둔 단원·소단원 ' + fromSnap + '개를 불러왔고, 나머지는 이웃 문항을 따라 넣었으니 소단원을 확인해 주세요' : '. 예전에 적어 둔 단원 기록이 없어서 이웃 문항의 단원을 따라 넣었어요 (소단원은 비어 있으니 확인해 주세요)') + '. 화면을 다시 불러와요...');
+    say('✅ ' + saved + '문항을 채웠어요' + (notFound.length ? ' · PDF에서 못 찾은 번호: ' + notFound.join(', ') + '번' : '') + (skipped.length ? ' · 이미 같은 문항이 있어 새로 만들지 않고 이어 뒀어요: ' + skipped.join(', ') + '번' : '') + (fromSnap ? '. 예전에 적어 둔 단원·소단원 ' + fromSnap + '개를 불러왔고, 나머지는 이웃 문항을 따라 넣었으니 소단원을 확인해 주세요' : '. 예전에 적어 둔 단원 기록이 없어서 이웃 문항의 단원을 따라 넣었어요 (소단원은 비어 있으니 확인해 주세요)') + '. 화면을 다시 불러와요...');
     if (gapMade.length) say(msgEl.textContent + ' · ' + gapMade.join(', ') + '번은 앞뒤 문항 사이의 빈 곳을 문항으로 잘랐으니 그림이 맞는지 확인해 주세요.');
     if (notFound.length) { say(msgEl.textContent + ' ⚠️ 앞뒤 문항이 다른 쪽·단에 걸쳐 있어 자동으로 자를 수 없었어요. 「통째로 다시 올리기」나 시험지 등록 화면의 「영역 조정」을 쓰세요.'); if (btnEl) btnEl.disabled = false; return; }      // 안내가 사라지지 않게 화면을 다시 불러오지 않는다
     setTimeout(() => inspect(exam.id), 1800);

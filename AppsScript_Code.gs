@@ -146,6 +146,7 @@ function handle_(e) {
       case 'deleteQuestions': result = actionDeleteQuestions_(params); break;
       case 'updateExamAnswers': result = actionUpdateExamAnswers_(params); break;
       case 'deleteExamQuestions': result = actionDeleteExamQuestions_(params); break;
+      case 'setExamQuestionTexts': result = actionSetExamQuestionTexts_(params); break;
       case 'replaceExamPdf': result = actionReplaceExamPdf_(params); break;
       case 'saveRedoUnits': result = actionSaveRedoUnits_(params); break;
       case 'getRedoUnits': result = actionGetRedoUnits_(params); break;
@@ -1626,6 +1627,23 @@ function actionUpdateExamAnswers_(p) {
 
 // 이미 등록된 시험지에서 잘못 잡힌(없는) 문항을 지운다. 뒤 번호는 한 칸씩 당겨진다.
 // 학생 제출 기록이 있으면 맨 뒤 번호만 지울 수 있다 (중간 번호를 빼면 학생 답이 어긋나므로). 제출 기록이 없으면 어느 번호든 된다.
+// 시험지에 기록된 번호별 문항 글자를 일부 번호만 채워 넣는다 (「빠진 번호 채우기」에서 이미 문제은행에 있던 문항과 이어 주려고)
+function actionSetExamQuestionTexts_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const exams = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_EXAMS), found = findExamRow_(exams, p.id);
+  if (!found) return { ok: false, error: '존재하지 않는 시험이에요.' };
+  const items = p.items || {}, total = examAnswers_(found.row).length;
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const cur = safeJson_(exams.getRange(found.rowIndex, 10).getValue(), []), arr = Array.isArray(cur) ? cur.slice() : [];
+    while (arr.length < total) arr.push('');
+    Object.keys(items).forEach(function (k) { const n = Number(k); if (n >= 1 && n <= total) arr[n - 1] = String(items[k] || '').slice(0, 400); });
+    const txt = JSON.stringify(arr); if (txt.length > 45000) return { ok: false, error: '글자 기록이 너무 커요.' };
+    exams.getRange(found.rowIndex, 10).setValue(txt);
+  } finally { lock.releaseLock(); }
+  try { bustCache_(); } catch (e) {}
+  return { ok: true };
+}
 function actionDeleteExamQuestions_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   const ss = SpreadsheetApp.getActiveSpreadsheet(), exams = ss.getSheetByName(SHEET_EXAMS), found = findExamRow_(exams, p.id);
