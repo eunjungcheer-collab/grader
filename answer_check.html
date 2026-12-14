@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>정답 점검 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150300">
+<link rel="stylesheet" href="css/style.css?v=202612150330">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -40,16 +40,16 @@
   <div id="ac-detail" style="display:none;"></div>
 </template>
 
-<script src="js/config.js?v=202612150300"></script>
-<script src="js/api.js?v=202612150300"></script>
-<script src="js/common.js?v=202612150300"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612150300"></script>
-<script src="js/vendor/pdf.min.js?v=202612150300"></script>
-<script src="js/printpdf.js?v=202612150300"></script>
-<script src="js/pdfui.js?v=202612150300"></script>
-<script src="js/regioneditors.js?v=202612150300"></script>
-<script src="js/pdfview.js?v=202612150300"></script>
-<script src="js/bankcore.js?v=202612150300"></script>
+<script src="js/config.js?v=202612150330"></script>
+<script src="js/api.js?v=202612150330"></script>
+<script src="js/common.js?v=202612150330"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150330"></script>
+<script src="js/vendor/pdf.min.js?v=202612150330"></script>
+<script src="js/printpdf.js?v=202612150330"></script>
+<script src="js/pdfui.js?v=202612150330"></script>
+<script src="js/regioneditors.js?v=202612150330"></script>
+<script src="js/pdfview.js?v=202612150330"></script>
+<script src="js/bankcore.js?v=202612150330"></script>
 <script>
 requireLogin();
 renderHeader({ wider: true });
@@ -335,7 +335,13 @@ async function unitsUi(exam) {
   const bad = q => !String(q.unit || '').trim() || q.unit === NU || (() => { const e = tocEntryFor(q.grade, q.unit); return !!(e && (e.subs || []).length && !String(q.sub || '').trim()); })();
   const nBad = rows.filter(bad).length;
   host.innerHTML = '<details open style="margin:8px 0;"><summary style="cursor:pointer;font-weight:800;font-size:16px;">🧭 단원·소단원 확인/수정 (' + lines.length + '번호' + (nBad ? ', <span style="color:#B91C1C">비었거나 확인 필요 ' + nBad + '개</span>' : ', 모두 설정됨') + ')</summary><div class="card" style="padding:8px 12px;">' + lines.map(ln => { const q = ln.q; if (!q) return '<div style="display:flex;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid #eee;color:#9CA3AF;"><b style="min-width:34px;">' + numName(exam, ln.n) + '</b><span>문제은행에 이 번호 문항이 없어요 <span style="font-size:12px;">' + escapeHtml(missWhy(exam, ln.n)) + '</span></span></div>'; return '<div class="ac-urow" data-id="' + escapeHtml(String(q.id)) + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 4px;border-bottom:1px solid #eee;' + (bad(q) ? 'background:#FEF3C7;' : '') + '"><b style="min-width:34px;" title="' + ln.n + '번">' + numName(exam, ln.n) + '</b>' + (ln.dup ? '<span class="hint" style="font-weight:700;color:#1D4ED8;" title="같은 문항을 중복 저장하지 않으려고, 이미 있던 문항을 이 번호에 연결했어요">🔗 「' + escapeHtml(viaDup[q.id] || '다른 시험지') + '」' + (q.num ? ' ' + q.num + '번' : '') + '의 같은 문항</span>' : '') + (/~/.test(String(lab[q.id] || '')) ? '<span class="hint" style="min-width:110px;">(' + escapeHtml(lab[q.id]) + '번 한 그림)</span>' : '')
-    + '<select class="u" style="max-width:260px;">' + unitSelectOptions(q.grade, q.unit, q.grade) + '</select><span class="sub-wrap"><select class="subsel" style="max-width:260px;"></select></span><span class="hint flash"></span></div>'; }).join('') + '</div></details>';
+    + '<select class="u" style="max-width:260px;">' + unitSelectOptions(q.grade, q.unit, q.grade) + '</select><span class="sub-wrap"><select class="subsel" style="max-width:260px;"></select></span><span class="hint flash"></span>'
+    + '<div style="flex-basis:100%;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px;">' + ((exam.pdfUrl && !ln.dup && !ln.shared) ? '<button type="button" class="btn outline ed-crop" data-n="' + ln.n + '" style="padding:2px 8px;font-size:12px;">✂ 문제 영역 수정</button>' + (exam.answers[ln.n - 1] === '-' ? '<button type="button" class="btn outline ed-pick" data-n="' + ln.n + '" style="padding:2px 8px;font-size:12px;color:#15803D;border-color:#15803D;">🖍 답안 영역 수정</button>' : '') + '<span class="hint ed-msg" style="margin:0;font-size:12px;"></span>' : '') + '</div>'
+    + (q.fileId ? '<img class="ur-img" data-fid="' + escapeHtml(String(q.fileId)) + '" alt="' + ln.n + '번 문제 그림" style="display:none;max-width:100%;width:560px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:zoom-in;"><span class="hint ur-ld">문제 그림 불러오는 중...</span>' : '<span class="hint">문제 그림이 없어요</span>') + '</div></div>'; }).join('') + '</div></details>';
+  // 문제 그림을 번호 순서대로 조금씩 불러온다 (누르면 크게)
+  { const imgs = Array.from(host.querySelectorAll('img.ur-img')); (async () => { for (let i = 0; i < imgs.length; i += 4) { const part = imgs.slice(i, i + 4); let got = []; try { got = await getImgs(part.map(im => im.getAttribute('data-fid'))); } catch (e) {} part.forEach((im, j) => { const g = got[j], ld = im.nextElementSibling; if (g && g.base64) { im.src = 'data:image/png;base64,' + g.base64; im.style.display = ''; if (ld) ld.remove(); } else if (ld) ld.textContent = '문제 그림을 불러오지 못했어요'; }); } })(); }
+  if (!host.__zoom) { host.__zoom = 1; host.addEventListener('click', e => { const im = e.target.closest && e.target.closest('img.ur-img'); if (im) { const big = im.style.width === '100%'; im.style.width = big ? '560px' : '100%'; im.style.cursor = big ? 'zoom-in' : 'zoom-out'; } }); }
+  host.querySelectorAll('.ed-crop,.ed-pick').forEach(b => b.addEventListener('click', () => acEdit(exam, null, +b.getAttribute('data-n'), b.classList.contains('ed-crop') ? 'crop' : 'pick', b.closest('.ac-urow'), k => { const l = lines.find(z => z.n === k && z.q && !z.shared && !z.dup); return l ? l.q.id : null; })));
   { const okN = lines.filter(l => l.q).length, tot = lines.length, allOk = okN === tot; host.insertAdjacentHTML('afterbegin', '<div style="margin:8px 0;padding:8px 12px;border-radius:10px;font-weight:800;font-size:16px;' + (allOk ? 'background:#DCFCE7;color:#166534;' : 'background:#FEE2E2;color:#991B1B;') + '">🔗 문제은행 연결: ' + tot + '개 번호 중 ' + okN + '개 연결됨' + (allOk ? ' — 모두 연결돼 있어요' : ' — 연결 안 된 번호 ' + (tot - okN) + '개') + '</div>'); }
   if (dupNums.length) host.insertAdjacentHTML('afterbegin', '<div class="card" style="margin:8px 0;padding:10px 14px;border:2px solid #B91C1C;"><b>⚠️ 같은 번호 문항이 문제은행에 2개 이상 저장돼 있어요</b> (' + dupNums.slice(0, 12).join(', ') + '번). 이 화면은 그중 하나만 보여 주기 때문에 고친 소단원이 다시 안 보일 수 있어요. 아래 줄에 보이는 쪽을 고치세요. 이 시험지를 「다시 올리기」로 한 번 정리하면 한 개씩만 남아요.</div>');
   { const miss = lines.filter(l => !l.q).map(l => l.n); if (miss.length) { host.insertAdjacentHTML('afterbegin', '<div class="card" style="margin:8px 0;padding:10px 14px;border:2px solid #B45309;"><b>문제은행에 빠진 번호가 ' + miss.length + '개 있어요</b> (' + miss.slice(0, 12).join(', ') + (miss.length > 12 ? ' …' : '') + '번). 하나씩 만들지 말고 아래 버튼을 누르세요.<br><button type="button" class="btn primary" id="ac-fill" style="margin-top:8px;padding:10px 16px;">🧩 빠진 ' + miss.length + '개 번호만 채우기 (있는 문항은 그대로)</button> <span class="hint" id="ac-fill-msg"></span><br><button type="button" class="btn outline" id="ac-redo2" style="margin-top:8px;padding:8px 14px;">🔁 이 시험지 통째로 다시 올리기 (QR 그대로)</button> <span class="hint" id="ac-redo2-msg"></span></div>'); $('ac-fill').addEventListener('click', () => fillMissing(exam, miss, $('ac-fill-msg'), $('ac-fill'))); $('ac-redo2').addEventListener('click', () => redoBank(exam, '문제은행에 빠진 번호: ' + miss.join(', ') + '번', $('ac-redo2-msg'), $('ac-redo2'))); } }
@@ -833,9 +839,9 @@ async function acEdCtx(exam, say) {
   const shim = { document: document, BankCore: BankCore, eval: e => { if (e === 'scanned') return sc; if (e === 'pdfInfo') return { doc: doc }; if (e === 'rcBankQ') return rcBankQ; if (e === 'thumbOf') return thumbOf; if (e === 'rcClear()') { Object.keys(RCm).forEach(k => delete RCm[k]); return; } throw new Error('지원하지 않는 값: ' + e); } };
   return (EDC[key] = { shim: shim, sc: sc, doc: doc, rcBankQ: rcBankQ });
 }
-async function acEdit(exam, found, n, mode, card) {
+async function acEdit(exam, found, n, mode, card, qidFn) {
   const msgEl = card.querySelector('.ed-msg'), say = m => { if (msgEl) msgEl.textContent = m; }, btns = card.querySelectorAll('.ed-crop,.ed-pick');
-  const qidOf = k => { const f = (found || []).find(z => z.q && z.slot.k === 1 && z.slot.start === k); return f ? f.q.id : null; };
+  const qidOf = qidFn || (k => { const f = (found || []).find(z => z.q && z.slot.k === 1 && z.slot.start === k); return f ? f.q.id : null; });
   const cardOf = k => { const f = (found || []).find(z => z.slot.start === k); return f ? document.querySelector('.ac-q[data-k="' + f.k + '"]') : null; };
   btns.forEach(b => b.disabled = true);
   try {
@@ -856,6 +862,7 @@ async function acEdit(exam, found, n, mode, card) {
             if (!r || !r.ok) throw new Error((r && r.error) || '저장 실패');
             acRegSave('q', exam.id, k, { rect: q.rect, extra: q.extra || [] }); ok++;
             const cd = cardOf(k), im = cd && cd.querySelector(':scope > img'); if (im) im.src = c.toDataURL('image/jpeg', 0.85);
+            document.querySelectorAll('.ac-urow[data-id="' + qid + '"] img.ur-img').forEach(u => { u.src = c.toDataURL('image/jpeg', 0.85); u.style.display = ''; const ld = u.nextElementSibling; if (ld && ld.classList.contains('ur-ld')) ld.remove(); });
           } catch (e) { bad.push(numName(exam, k) + '(' + (e.message || e) + ')'); }
         }
         BANK = null; say((ok ? '✅ 문제 그림 ' + ok + '개를 고쳐 저장했어요' : '') + (bad.length ? ' ⚠️ 못 저장: ' + bad.join(', ') : ''));
