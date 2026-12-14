@@ -145,6 +145,7 @@ function handle_(e) {
       case 'setQuestionHeads': result = actionSetQuestionHeads_(params); break;
       case 'deleteQuestions': result = actionDeleteQuestions_(params); break;
       case 'updateExamAnswers': result = actionUpdateExamAnswers_(params); break;
+      case 'deleteExamQuestions': result = actionDeleteExamQuestions_(params); break;
       case 'replaceExamPdf': result = actionReplaceExamPdf_(params); break;
       case 'saveRedoUnits': result = actionSaveRedoUnits_(params); break;
       case 'getRedoUnits': result = actionGetRedoUnits_(params); break;
@@ -1621,6 +1622,62 @@ function actionUpdateExamAnswers_(p) {
     }
     return { ok: true, regraded: regraded };
   } finally { try { SpreadsheetApp.flush(); } catch (e) {} lock.releaseLock(); }
+}
+
+// 이미 등록된 시험지에서 잘못 잡힌(없는) 문항을 지운다. 뒤 번호는 한 칸씩 당겨진다.
+// 학생 제출 기록이 있으면 맨 뒤 번호만 지울 수 있다 (중간 번호를 빼면 학생 답이 어긋나므로). 제출 기록이 없으면 어느 번호든 된다.
+function actionDeleteExamQuestions_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), exams = ss.getSheetByName(SHEET_EXAMS), found = findExamRow_(exams, p.id);
+  if (!found) return { ok: false, error: '존재하지 않는 시험이에요.' };
+  const old = examAnswers_(found.row), total = old.length;
+  const nums = (p.nums || []).map(Number).filter(function (n) { return n >= 1 && n <= total; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+  if (!nums.length) return { ok: false, error: '지울 문항 번호가 없어요.' };
+  if (nums.length >= total) return { ok: false, error: '모든 문항을 지울 수는 없어요.' };
+  const del = {}; nums.forEach(function (n) { del[n] = true; });
+  const newNo = function (n) { let c = 0; nums.forEach(function (d) { if (d < n) c++; }); return n - c; };
+  const sheet = ss.getSheetByName(SHEET_SCORES), last = sheet.getLastRow();
+  let subs = 0;
+  if (last >= 2) { const ids = sheet.getRange(2, 1, last - 1, 1).getValues(); for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(p.id)) subs++; }
+  const trailing = nums.every(function (n, i) { return n === total - nums.length + 1 + i; });
+  if (subs && !trailing) return { ok: false, error: '이 시험지는 학생 제출 기록이 ' + subs + '건 있어서 맨 뒤 번호(' + (total - nums.length + 1) + '번부터 끝까지)만 지울 수 있어요. 중간 번호를 지우면 학생 답이 어긋나요.' };
+  preBackup_('시험 문항 삭제');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const next = old.filter(function (a, i) { return !del[i + 1]; });
+    exams.getRange(found.rowIndex, 3).setValue(next.join(','));
+    const ec = String(exams.getRange(found.rowIndex, 11).getValue() || '');
+    if (ec) { const es = ec.split(',').map(Number).filter(function (n) { return n > 0 && !del[n]; }).map(newNo); exams.getRange(found.rowIndex, 11).setValue(es.length ? es.join(',') : '0'); }
+    let regraded = 0;
+    if (subs) {
+      const data = sheet.getRange(2, 1, last - 1, 7).getValues(), out = [];
+      for (let i = 0; i < data.length; i++) {
+        const r = data[i];
+        if (String(r[0]) === String(p.id)) {
+          const given = String(r[2]).split(',').filter(function (g, k) { return !del[k + 1]; });
+          let score = 0, objective = 0;
+          for (let k = 0; k < next.length; k++) { if (!next[k] || isSubjective_(next[k])) continue; if (String(given[k]).trim() === '~') continue; objective++; if (ansMatches_(given[k], next[k])) score++; }
+          out.push([given.join(','), score, objective, r[5], objective ? Math.round(score / objective * 100) : 0]); regraded++;
+        } else out.push([r[2], r[3], r[4], r[5], r[6]]);
+      }
+      sheet.getRange(2, 3, out.length, 5).setValues(out);
+    }
+    // 문제은행: 지운 번호의 문항은 지우고, 남은 문항은 번호(num·head)를 당긴다
+    const bank = p.bankIds || {}, delIds = nums.map(function (n) { return bank[n]; }).filter(Boolean);
+    const keep = {}; Object.keys(bank).forEach(function (k) { if (!del[+k] && bank[k]) keep[String(bank[k])] = +k; });
+    const qs = questionsSheet_(), ql = qs.getLastRow();
+    if (ql >= 2) {
+      const ids = qs.getRange(2, 1, ql - 1, 1).getValues(), nm = qs.getRange(2, 17, ql - 1, 2).getValues();
+      for (let i = 0; i < ids.length; i++) { const k = keep[String(ids[i][0])]; if (k) { nm[i][0] = newNo(k); const h = Number(nm[i][1]); if (h) nm[i][1] = del[h] ? '' : newNo(h); } }
+      qs.getRange(2, 17, ql - 1, 2).setValues(nm);
+    }
+    try { bustCache_(); } catch (e) {}
+    var resultAns = next, resultRegraded = regraded, bankToDelete = delIds;
+  } finally { try { SpreadsheetApp.flush(); } catch (e) {} lock.releaseLock(); }
+  // 같은 잠금을 두 번 잡지 않도록, 잠금을 놓은 뒤에 문제은행 문항을 지운다
+  let delBank = 0;
+  if (bankToDelete.length) { const r2 = actionDeleteQuestions_({ password: p.password, ids: bankToDelete }); delBank = (r2 && r2.deleted) || 0; }
+  return { ok: true, answers: resultAns, regraded: resultRegraded, deletedBank: delBank };
 }
 
 function actionUpdateSubmissionScore_(p) {
