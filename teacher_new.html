@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612141700">
+<link rel="stylesheet" href="css/style.css?v=202612141900">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,17 +163,17 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612141700"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612141700"></script>
-<script src="js/printpdf.js?v=202612141700"></script>
-<script src="js/vendor/pdf.min.js?v=202612141700"></script>
-<script src="js/config.js?v=202612141700"></script>
-<script src="js/api.js?v=202612141700"></script>
-<script src="js/common.js?v=202612141700"></script>
-<script src="js/ocr.js?v=202612141700"></script>
-<script src="js/bankcore.js?v=202612141700"></script>
-<script src="js/pdfui.js?v=202612141700"></script>
-<script src="js/pdfview.js?v=202612141700"></script>
+<script src="js/vendor/qrcode.min.js?v=202612141900"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612141900"></script>
+<script src="js/printpdf.js?v=202612141900"></script>
+<script src="js/vendor/pdf.min.js?v=202612141900"></script>
+<script src="js/config.js?v=202612141900"></script>
+<script src="js/api.js?v=202612141900"></script>
+<script src="js/common.js?v=202612141900"></script>
+<script src="js/ocr.js?v=202612141900"></script>
+<script src="js/bankcore.js?v=202612141900"></script>
+<script src="js/pdfui.js?v=202612141900"></script>
+<script src="js/pdfview.js?v=202612141900"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -1350,13 +1350,15 @@ function agHooks(x, afterPick, afterCrop, say, essayCb) {
     essayList: () => (Array.isArray(x.essay) ? x.essay : essayDefault(x.answers)),
     isEssay: n => Array.isArray(x.essay) ? x.essay.indexOf(n) >= 0 : essayDefault(x.answers).indexOf(n) >= 0,
     essay: n => { if (essayCb) essayCb(n); },
-    pick: async n => { try { const ctx = await editorCtx(x, S); openAnswerPicker(ctx, n, async (nn, url) => { if (!x.pending) { try { const inBank = await pushPickToServer(x, ctx, nn, S); let m = inBank ? '✅ ' + nn + '번 답안 영역이 서버에 저장됐어요 (서술형으로 표시)' : '✅ ' + nn + '번 정답을 서술형(-)으로 저장했어요 (문제은행에 없는 문항이라 해설 그림은 못 붙였어요)'; regSave('t', x.id, nn, url); S(m);
+    pick: async n => { try { const ctx = await editorCtx(x, S); window.__edEssay = (Array.isArray(x.essay) ? x.essay : essayDefault(x.answers)).slice(); openAnswerPicker(ctx, n, async (nn, url) => { if (!x.pending) { try { const inBank = await pushPickToServer(x, ctx, nn, S); let m = inBank ? '✅ ' + nn + '번 답안 영역이 서버에 저장됐어요 (서술형으로 표시)' : '✅ ' + nn + '번 정답을 서술형(-)으로 저장했어요 (문제은행에 없는 문항이라 해설 그림은 못 붙였어요)'; regSave('t', x.id, nn, url); S(m);
           try { await rebuildTeacherPdf(x, ctx, S); m += ' · 강사용 PDF도 새로 만들었어요'; } catch (e2) { m += ' (⚠️ 강사용 PDF는 새로 만들지 못했어요: ' + e2.message + ')'; } S(m); bigToast(m, true); } catch (e) { S('⚠️ ' + e.message); bigToast('⚠️ 저장하지 못했어요: ' + e.message, false); return; } } else bigToast('✅ ' + nn + '번 답안 영역을 적용했어요 (아직 등록 전이라 「OK — 이 시험지 등록」을 누를 때 저장돼요)', true); afterPick(nn, url); }); } catch (e) { S('⚠️ ' + e.message); alert(e.message); } },
-    crop: async n => { try { const ctx = await editorCtx(x, S); if (document.querySelector('.cr-body')) return; openCropEditor(ctx, n, async nums => { if (!x.pending) { const r = await pushCropToServer(x, ctx, nums, S); let m = r.fail.length ? '⚠️ 서버에 저장하지 못한 문항: ' + r.fail.join(', ') + (r.ok ? ' (나머지 ' + r.ok + '개는 저장됨)' : '') : '✅ ' + nums.join(', ') + '번 문제 영역이 서버에 저장됐어요'; S(m);
+    crop: async n => { try { const ctx = await editorCtx(x, S); if (document.querySelector('.cr-body')) return; window.__edEssay = (Array.isArray(x.essay) ? x.essay : essayDefault(x.answers)).slice(); openCropEditor(ctx, n, async nums => { if (!x.pending) { const r = await pushCropToServer(x, ctx, nums, S); let m = r.fail.length ? '⚠️ 서버에 저장하지 못한 문항: ' + r.fail.join(', ') + (r.ok ? ' (나머지 ' + r.ok + '개는 저장됨)' : '') : '✅ ' + nums.join(', ') + '번 문제 영역이 서버에 저장됐어요'; S(m);
           try { await rebuildTeacherPdf(x, ctx, S); m += ' · 강사용 PDF도 새로 만들었어요'; } catch (e2) { m += ' (⚠️ 강사용 PDF는 새로 만들지 못했어요: ' + e2.message + ')'; } S(m); bigToast(m, !r.fail.length); } else bigToast('✅ ' + nums.join(', ') + '번 문제 영역을 적용했어요 (아직 등록 전이라 「OK — 이 시험지 등록」을 누를 때 저장돼요)', true); afterCrop(nums); }); } catch (e) { S('⚠️ ' + e.message); alert(e.message); } }
   };
 }
 
+// 영역 조정 창에서 번호 이름: 서술형으로 지정한 번호는 「서1」「서2」, 나머지는 「25번」 (정답 칸의 표시와 같게)
+function edLab(num) { const e = window.__edEssay || [], i = e.indexOf(num); return i >= 0 ? '서' + (i + 1) : num + '번'; }
 async function openCropEditor(x, startNum, onDone) {
   const w = x.fr && x.fr.contentWindow; if (!w) { alert('이 시험지 창이 닫혔어요. 다시 올려 주세요.'); return; }
   let sc, info; try { sc = w.eval('scanned'); info = w.eval('pdfInfo'); } catch (e) { alert('시험지 정보를 불러오지 못했어요.'); return; }
@@ -1419,7 +1421,7 @@ async function openCropEditor(x, startNum, onDone) {
   const box = (r, color, bg, label, z) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; z-index:' + z + '; border:2px solid ' + color + '; background:' + bg + ';'; px(d, r); d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:' + color + '; background:#fff9;">' + label + '</span>'; return d; };
   const paint = async () => {
     await drawPage(view);
-    ov.querySelector('.cr-n').textContent = cur.num + '번'; ov.querySelector('.cr-pg').textContent = view + ' / ' + nPages + '쪽';
+    ov.querySelector('.cr-n').textContent = edLab(cur.num); ov.querySelector('.cr-pg').textContent = view + ' / ' + nPages + '쪽';
     addb.style.background = drawing === 'extra' ? '#FFEDD5' : ''; ov.querySelector('.cr-redraw').style.background = drawing === 'main' ? '#FEE2E2' : ''; layer.style.cursor = drawing ? 'crosshair' : '';
     help.textContent = drawing === 'main' ? '🖍 지금은 「빨간 네모」를 새로 그리는 중이에요. 이 문항이 있는 쪽을 열어 두고, 문제 전체를 마우스로 끌어서 네모를 그리세요. (기존 빨간 네모는 지워지고 새로 그린 것으로 바뀌어요)' : drawing ? '✏️ 지금은 「이어지는 부분」을 그리는 중이에요. 문항이 이어지는 쪽을 열어 두고, 그 부분을 마우스로 끌어서 네모를 그리세요. (다 그리면 자동으로 끝나요)' : '빨간 칸이 ' + cur.num + '번 문항 본문, 주황 칸은 ' + cur.num + '번에 이어 붙인 부분이에요. 굵은 가장자리 선을 끌어 맞추세요. 문항이 다른 단·다른 쪽으로 이어지면 「＋ 이어지는 부분 추가」를 누르고 이어지는 곳을 그리세요. 점선 칸은 다른 문항이에요(눌러서 고를 수 있어요).';
     layer.innerHTML = '';
@@ -1428,15 +1430,15 @@ async function openCropEditor(x, startNum, onDone) {
       const g = get(q); [{ page: g.page, rect: g.rect, main: 1 }].concat(g.extra).forEach(sg => {
         if (sg.page !== view) return;
         const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; border:1px dashed #64748B; cursor:pointer;'; px(d, sg.rect);
-        d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:#475569; background:#fff9;">' + q.num + '번' + (sg.main ? '' : ' (이어짐)') + '</span>';
+        d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:#475569; background:#fff9;">' + edLab(q.num) + (sg.main ? '' : ' (이어짐)') + '</span>';
         d.addEventListener('click', () => { if (drawing) return; cur = q; view = get(q).page; paint(); }); layer.appendChild(d);
       });
     });
     const g = get(cur);
-    if (g.page === view) { const d = box(g.rect, '#C1392B', 'rgba(193,57,43,.07)', cur.num + '번', 5); handles(d, () => get(cur).rect, nr => { edit(cur).rect = nr; }, '#C1392B'); layer.appendChild(d); }
+    if (g.page === view) { const d = box(g.rect, '#C1392B', 'rgba(193,57,43,.07)', edLab(cur.num), 5); handles(d, () => get(cur).rect, nr => { edit(cur).rect = nr; }, '#C1392B'); layer.appendChild(d); }
     g.extra.forEach((ex, i) => {
       if (ex.page !== view) return;
-      const d = box(ex.rect, '#EA580C', 'rgba(234,88,12,.08)', cur.num + '번 이어짐', 6); handles(d, () => get(cur).extra[i].rect, nr => { edit(cur).extra[i].rect = nr; }, '#EA580C');
+      const d = box(ex.rect, '#EA580C', 'rgba(234,88,12,.08)', edLab(cur.num) + ' 이어짐', 6); handles(d, () => get(cur).extra[i].rect, nr => { edit(cur).extra[i].rect = nr; }, '#EA580C');
       const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕ 이 부분 빼기'; del.style.cssText = 'position:absolute; right:4px; top:2px; font:700 12px sans-serif; padding:2px 8px; background:#fff; border:1px solid #EA580C; color:#C2410C; border-radius:5px; cursor:pointer;';
       del.addEventListener('mousedown', e => e.stopPropagation()); del.addEventListener('click', () => { edit(cur).extra.splice(i, 1); touched(); paint(); }); d.appendChild(del); layer.appendChild(d);
     });
@@ -1465,7 +1467,7 @@ async function openCropEditor(x, startNum, onDone) {
   ov.querySelector('.cr-ok').addEventListener('click', async () => {
     let nums = Object.keys(wr).map(Number);
     if (!nums.length) {      // 고친 곳이 없어도, 지금 보이는 영역으로 이 문항 그림을 다시 만들어 저장할 수 있게 한다 (저장돼 있는 그림이 옛 영역일 때)
-      if (!confirm(cur.num + '번은 고친 곳이 없어요.\n\n지금 화면에 보이는 영역으로 ' + cur.num + '번 문제 그림을 다시 만들어 저장할까요?\n[확인] 다시 만들어 저장  [취소] 그냥 닫기')) { close(); return; }
+      if (!confirm(edLab(cur.num) + '은 고친 곳이 없어요.\n\n지금 화면에 보이는 영역으로 ' + cur.num + '번 문제 그림을 다시 만들어 저장할까요?\n[확인] 다시 만들어 저장  [취소] 그냥 닫기')) { close(); return; }
       edit(cur); nums = [cur.num];
     }
     const okb = ov.querySelector('.cr-ok'); okb.disabled = true; msg.textContent = '문항 그림을 새로 만드는 중...';
@@ -1484,11 +1486,13 @@ async function openAnswerPicker(x, n, onDone) {
   const w = x.fr && x.fr.contentWindow; if (!w) { alert('이 시험지 창이 닫혔어요. 다시 올려 주세요.'); return; }
   let sc, info; try { sc = w.eval('scanned'); info = w.eval('pdfInfo'); } catch (e) { alert('시험지 정보를 불러오지 못했어요.'); return; }
   const SCALE = 1.4, nPages = info.doc.numPages;
-  const old = sc.explanations && sc.explanations[n], segs = old && old.segments ? old.segments.map(s => ({ page: s.page, rect: s.rect.slice() })) : [];
-  const a0 = sc.answers && sc.answers[n], q0 = (sc.questions || []).find(q => q.num === n);
-  let view = segs.length ? segs[0].page : (a0 && a0.page) || nPages, drawnPage = 0, pageW = 0, pageH = 0, dirty = false;
+  const segsOf = k => { const o = sc.explanations && sc.explanations[k]; return o && o.segments ? o.segments.map(s => ({ page: s.page, rect: s.rect.slice() })) : []; };
+  const viewOf = (k, sg) => { const a1 = sc.answers && sc.answers[k]; return sg.length ? sg[0].page : (a1 && a1.page) || nPages; };
+  let segs = segsOf(n), view = viewOf(n, segs), drawnPage = 0, pageW = 0, pageH = 0, dirty = false;
+  const store = {};      // 문항을 넘겨 다니며 그린 것: { 번호: { segs, dirty, view } } — 「적용」을 누르면 고친 문항을 모두 저장한다
+  const allNums = () => { const e = window.__edEssay || [], tot = (x.answers && x.answers.length) || (sc.questions || []).length || 0; return e.indexOf(n) >= 0 && e.length ? e.slice().sort((p, q) => p - q) : Array.from({ length: tot }, (_, i) => i + 1); };
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:#fff; display:flex; flex-direction:column;';
-  ov.innerHTML = '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid #cbd5e1; background:#F1F5F9;"><b>🖍 ' + n + '번 답안 영역 선택</b><button type="button" class="btn outline ap-pp" style="padding:4px 10px;">◀ 앞 쪽</button><b class="ap-pg" style="min-width:60px; text-align:center;"></b><button type="button" class="btn outline ap-pn" style="padding:4px 10px;">다음 쪽 ▶</button><button type="button" class="btn outline ap-clear" style="padding:4px 10px;">모두 지우기</button><button type="button" class="btn outline ap-prev" style="padding:4px 10px;">👁 결과 미리보기</button><span class="ap-msg hint" style="margin:0;"></span><button type="button" class="btn primary ap-ok" style="padding:6px 18px;">적용</button><button type="button" class="btn outline ap-close" style="padding:6px 16px;">닫기</button></div><div class="hint" style="margin:0; padding:5px 12px; background:#FFFBEB; border-bottom:1px solid #FDE68A;">정답·해설 쪽을 열고, <b>' + n + '번 답안이 적힌 부분을 마우스로 끌어서 네모</b>를 그리세요. 답안이 다른 단·다른 쪽으로 이어지면 그 부분도 이어서 그리세요(그린 순서대로 붙어요). 네모 위의 「✕」로 뺄 수 있어요. 적용하면 이 문항은 서술형(주관식)으로 표시돼요.</div><div class="ap-body" style="flex:1; overflow:auto; background:#E2E8F0; padding:10px;"><div style="position:relative; margin:0 auto; width:fit-content;"><canvas class="ap-cv" style="display:block; background:#fff;"></canvas><div class="ap-layer" style="position:absolute; left:0; top:0; right:0; bottom:0; cursor:crosshair;"></div></div></div>';
+  ov.innerHTML = '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid #cbd5e1; background:#F1F5F9;"><b class="ap-t"></b><button type="button" class="btn outline ap-prevq" style="padding:4px 12px;">◀ 이전 문항</button><button type="button" class="btn outline ap-nextq" style="padding:4px 12px;">다음 문항 ▶</button><span style="border-left:1px solid #94A3B8; height:24px;"></span><button type="button" class="btn outline ap-pp" style="padding:4px 10px;">◀ 앞 쪽</button><b class="ap-pg" style="min-width:60px; text-align:center;"></b><button type="button" class="btn outline ap-pn" style="padding:4px 10px;">다음 쪽 ▶</button><button type="button" class="btn outline ap-clear" style="padding:4px 10px;">모두 지우기</button><button type="button" class="btn outline ap-prev" style="padding:4px 10px;">👁 결과 미리보기</button><span class="ap-msg hint" style="margin:0;"></span><button type="button" class="btn primary ap-ok" style="padding:6px 18px;">적용</button><button type="button" class="btn outline ap-close" style="padding:6px 16px;">닫기</button></div><div class="hint" style="margin:0; padding:5px 12px; background:#FFFBEB; border-bottom:1px solid #FDE68A;">정답·해설 쪽을 열고, <b class="ap-h"></b>를 그리세요. 답안이 다른 단·다른 쪽으로 이어지면 그 부분도 이어서 그리세요(그린 순서대로 붙어요). 네모 위의 「✕」로 뺄 수 있어요. 적용하면 이 문항은 서술형(주관식)으로 표시돼요.</div><div class="ap-body" style="flex:1; overflow:auto; background:#E2E8F0; padding:10px;"><div style="position:relative; margin:0 auto; width:fit-content;"><canvas class="ap-cv" style="display:block; background:#fff;"></canvas><div class="ap-layer" style="position:absolute; left:0; top:0; right:0; bottom:0; cursor:crosshair;"></div></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const cv = ov.querySelector('.ap-cv'), layer = ov.querySelector('.ap-layer'), msg = ov.querySelector('.ap-msg'), body = ov.querySelector('.ap-body');
   const drawPage = async p => {
@@ -1502,11 +1506,12 @@ async function openAnswerPicker(x, n, onDone) {
   };
   const paint = async () => {
     await drawPage(view); ov.querySelector('.ap-pg').textContent = view + ' / ' + nPages + '쪽'; layer.innerHTML = '';
+    ov.querySelector('.ap-t').textContent = '🖍 ' + edLab(n) + ' 답안 영역 선택'; ov.querySelector('.ap-h').textContent = edLab(n) + ' 답안이 적힌 부분을 마우스로 끌어서 네모';
     msg.textContent = segs.length ? '고른 부분 ' + segs.length + '개' + (dirty ? ' (적용을 눌러야 반영돼요)' : '') : '아직 고른 부분이 없어요';
     segs.forEach((sg, i) => {
       if (sg.page !== view) return;
       const d = document.createElement('div'); d.style.cssText = 'position:absolute; box-sizing:border-box; border:2px solid #15803D; background:rgba(21,128,61,.10); left:' + sg.rect[0] * SCALE + 'px; top:' + sg.rect[1] * SCALE + 'px; width:' + (sg.rect[2] - sg.rect[0]) * SCALE + 'px; height:' + (sg.rect[3] - sg.rect[1]) * SCALE + 'px;';
-      d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:#15803D; background:#fff9;">' + n + '번 답안 ' + (i + 1) + '</span>';
+      d.innerHTML = '<span style="position:absolute; left:2px; top:0; font:700 12px sans-serif; color:#15803D; background:#fff9;">' + edLab(n) + ' 답안 ' + (i + 1) + '</span>';
       const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.style.cssText = 'position:absolute; right:2px; top:2px; font:700 12px sans-serif; padding:1px 7px; background:#fff; border:1px solid #15803D; color:#15803D; border-radius:5px; cursor:pointer;';
       del.addEventListener('mousedown', e => e.stopPropagation()); del.addEventListener('click', () => { segs.splice(i, 1); dirty = true; paint(); }); d.appendChild(del); layer.appendChild(d);
     });
@@ -1521,11 +1526,20 @@ async function openAnswerPicker(x, n, onDone) {
       segs.push({ page: view, rect: r, pw: pageW, ph: pageH }); dirty = true; paint(); };
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
   });
+  const goQ = d => {      // 이전·다음 문항: 지금까지 그린 것은 기억해 두고, 그 문항의 답안 영역이 있는 쪽을 바로 보여 준다
+    const L = allNums(), i = L.indexOf(n) + d; if (i < 0 || i >= L.length) return;
+    store[n] = { segs: segs, dirty: dirty, view: view };
+    n = L[i]; const st = store[n];
+    if (st) { segs = st.segs; dirty = st.dirty; view = st.view; } else { segs = segsOf(n); dirty = false; view = viewOf(n, segs); }
+    paint(); body.scrollTop = 0;
+  };
+  ov.querySelector('.ap-prevq').addEventListener('click', () => goQ(-1)); ov.querySelector('.ap-nextq').addEventListener('click', () => goQ(1));
   ov.querySelector('.ap-pp').addEventListener('click', () => { if (view > 1) { view--; paint(); } });
   ov.querySelector('.ap-pn').addEventListener('click', () => { if (view < nPages) { view++; paint(); } });
   ov.querySelector('.ap-clear').addEventListener('click', () => { segs.length = 0; dirty = true; paint(); });
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
-  ov.querySelector('.ap-close').addEventListener('click', () => { if (!dirty || confirm('고른 내용을 버리고 닫을까요?')) close(); });
+  const anyDirty = () => dirty || Object.keys(store).some(k => store[k].dirty);
+  ov.querySelector('.ap-close').addEventListener('click', () => { if (!anyDirty() || confirm('고른 내용을 버리고 닫을까요?')) close(); });
   const padded = () => segs.map(s => { const P = 3, r = s.rect.slice(); if (s.pw) { r[0] = Math.max(0, r[0] - P); r[1] = Math.max(0, r[1] - P); r[2] = Math.min(s.pw, r[2] + P); r[3] = Math.min(s.ph, r[3] + P); } return { page: s.page, rect: r }; });      // 가장자리가 짤리지 않게 살짝 여유를 둔다
   ov.querySelector('.ap-prev').addEventListener('click', async () => {
     if (!segs.length) { alert('답안 부분을 먼저 끌어서 고르세요.'); return; }
@@ -1536,16 +1550,25 @@ async function openAnswerPicker(x, n, onDone) {
     } catch (e) { alert('미리보기를 만들지 못했어요: ' + e.message); }
   });
   ov.querySelector('.ap-ok').addEventListener('click', async () => {
-    if (!segs.length) { alert('답안 부분을 먼저 끌어서 고르세요.'); return; }
-    const okb = ov.querySelector('.ap-ok'); okb.disabled = true; msg.textContent = '답안 그림을 만드는 중...';
+    store[n] = { segs: segs, dirty: dirty, view: view };
+    const todo = Object.keys(store).map(Number).filter(k => store[k].dirty && store[k].segs.length).sort((p, q) => p - q);
+    if (!todo.length) { alert('답안 부분을 먼저 끌어서 고르세요.'); return; }
+    const okb = ov.querySelector('.ap-ok'); okb.disabled = true;
     try {
-      sc.explanations = sc.explanations || {}; sc.explanations[n] = { segments: padded(), numRect: null, manual: true };
-      try { w.eval('rcClear()'); } catch (e) {}
-      const c = await w.BankCore.renderExplanation(info.doc, sc.explanations[n], 1.6);
-      const k = Math.min(1, 760 / c.width), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k));
-      const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
-      const url = o.toDataURL('image/jpeg', 0.7); try { const su = w.eval('snipUrls'); if (su) su[n] = url; } catch (e) {}
-      close(); if (onDone) onDone(n, url);
+      const made = [];
+      for (const k of todo) {
+        msg.textContent = '답안 그림을 만드는 중... (' + edLab(k) + ')';
+        const sg = store[k].segs.map(q => ({ page: q.page, rect: q.rect, pw: q.pw, ph: q.ph }));
+        const pd = sg.map(q => { const P = 3, r = q.rect.slice(); if (q.pw) { r[0] = Math.max(0, r[0] - P); r[1] = Math.max(0, r[1] - P); r[2] = Math.min(q.pw, r[2] + P); r[3] = Math.min(q.ph, r[3] + P); } return { page: q.page, rect: r }; });
+        sc.explanations = sc.explanations || {}; sc.explanations[k] = { segments: pd, numRect: null, manual: true };
+        try { w.eval('rcClear()'); } catch (e) {}
+        const c = await w.BankCore.renderExplanation(info.doc, sc.explanations[k], 1.6);
+        const kk = Math.min(1, 760 / c.width), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(c.width * kk)); o.height = Math.max(1, Math.round(c.height * kk));
+        const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
+        const url = o.toDataURL('image/jpeg', 0.7); try { const su = w.eval('snipUrls'); if (su) su[k] = url; } catch (e) {}
+        made.push([k, url]);
+      }
+      close(); if (onDone) for (const m of made) await onDone(m[0], m[1]);
     } catch (e) { msg.textContent = '⚠️ ' + e.message; okb.disabled = false; }
   });
   paint();
