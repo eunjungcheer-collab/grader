@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>교재 만들기 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150600">
+<link rel="stylesheet" href="css/style.css?v=202612150615">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -87,7 +87,7 @@
         </div>
         <canvas id="cover-preview" width="260" height="368" style="border:1px solid #d6dbe6;border-radius:10px;box-shadow:0 2px 10px rgba(20,30,60,.12)"></canvas>
       </div>
-      <label class="field-label-spaced"><input type="checkbox" id="new-toc" checked> <b>목차를 새로 만들기</b> — 교재에 있던 목차 쪽을 지우고 새 목차(눌러서 이동)를 넣어요. <b>강사용은 강사용 쪽 번호로, 학생용은 학생용 쪽 번호로 따로 만들어요.</b> 끄면 교재 목차를 강사용·학생용에 똑같이 써서, 강사용에서는 쪽 번호가 어긋나요 (목차가 없는 교재는 켜져 있지 않아도 자동으로 만들어요)</label>
+      <label class="field-label-spaced"><input type="checkbox" id="new-toc" checked> <b>강사용 목차를 새로 만들기</b> — 교재에 목차가 있으면 <b>학생용은 교재 목차를 그대로</b> 쓰고, <b>강사용만 강사용 쪽 번호로 새 목차</b>(눌러서 이동)를 만들어요. 끄면 강사용에도 교재 목차를 그대로 써서 쪽 번호가 어긋나요 (목차가 없는 교재는 켜져 있지 않아도 학생용·강사용 모두 자동으로 만들어요)</label>
       <label class="field-label-spaced"><input type="checkbox" id="multi-qr" checked> 목차 쪽에 「여러 단원 한꺼번에 채점」 QR도 찍기</label>
       <button type="button" class="btn primary" id="go-btn" style="width:100%; margin-top:14px;">3단계 · 등록하고 교재 만들기</button>
       <p class="hint" id="go-msg" style="margin:8px 0 0;"></p>
@@ -97,17 +97,17 @@
   </div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612150600"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612150600"></script>
-<script src="js/vendor/pdf.min.js?v=202612150600"></script>
-<script src="js/config.js?v=202612150600"></script>
-<script src="js/api.js?v=202612150600"></script>
-<script src="js/common.js?v=202612150600"></script>
-<script src="js/bankcore.js?v=202612150600"></script>
-<script src="js/coverdesign.js?v=202612150600"></script>
-<script src="js/pdfui.js?v=202612150600"></script>
-<script src="js/tocfix.js?v=202612150600"></script>
-<script src="js/tocbuild.js?v=202612150600"></script>
+<script src="js/vendor/qrcode.min.js?v=202612150615"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150615"></script>
+<script src="js/vendor/pdf.min.js?v=202612150615"></script>
+<script src="js/config.js?v=202612150615"></script>
+<script src="js/api.js?v=202612150615"></script>
+<script src="js/common.js?v=202612150615"></script>
+<script src="js/bankcore.js?v=202612150615"></script>
+<script src="js/coverdesign.js?v=202612150615"></script>
+<script src="js/pdfui.js?v=202612150615"></script>
+<script src="js/tocfix.js?v=202612150615"></script>
+<script src="js/tocbuild.js?v=202612150615"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true, wider: true });
@@ -955,7 +955,7 @@ $('go-btn').addEventListener('click', async () => {
     // 학생용 합본의 쪽 배치 (원래 쪽 → 학생용 몇 쪽): 강사용 목차·쪽번호 옆에 「학생 N쪽」을 적기 위해 먼저 계산해 둔다 (학생용도 같은 규칙으로 만들어진다)
     const stuBase = (() => {
       const N = bookDoc.numPages, drop = new Set();
-      if ($('new-toc').checked && tocPage) { const fq = Math.min.apply(null, chosen.map(s => s.qa)); for (let p = tocPage; p < fq; p++) drop.add(p - 1); }
+      // 학생용은 교재에 원래 목차가 있으면 그 목차를 그대로 쓴다 (목차 새로 만들기는 강사용만) → 학생용에서는 목차 쪽을 지우지 않는다
       const sk = []; for (let i = 0; i < N; i++) if (!drop.has(i)) sk.push(i);
       if ($('new-cover').checked) { const fq = Math.min.apply(null, chosen.map(s => s.qa - 1)); if (sk.indexOf(fq) === 0) sk.unshift(-1); }
       return sk;
@@ -972,8 +972,10 @@ $('go-btn').addEventListener('click', async () => {
       window._lastCoverPng = null; window._lastSpot = null;
       const doc = await PDFLib.PDFDocument.load(stampedBytes, { ignoreEncryption: true, updateMetadata: false });
       const drop = new Set();
-      const useGen = genToc || $('new-toc').checked;
-      if ($('new-toc').checked && tocPage) {        // 교재의 원래 목차 쪽(목차 첫 쪽 ~ 첫 문제 바로 앞 쪽)을 지운다
+      // 교재에 원래 목차가 있으면: 학생용은 원래 목차 그대로, 강사용만 강사용 쪽 번호로 새로 만든다. 원래 목차가 없는 교재는 둘 다 새로 만든다.
+      const regen = $('new-toc').checked && withAns;
+      const useGen = genToc || regen;
+      if (regen && tocPage) {        // 교재의 원래 목차 쪽(목차 첫 쪽 ~ 첫 문제 바로 앞 쪽)을 지운다
         const fq = Math.min.apply(null, chosen.map(s => s.qa)); for (let p = tocPage; p < fq; p++) drop.add(p - 1);
       }
       let kept = doc.getPageIndices().filter(i => !drop.has(i));
