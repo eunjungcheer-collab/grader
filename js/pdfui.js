@@ -115,6 +115,8 @@ function essayDefault(answers) {      // 서술형 표시를 따로 안 했으�
   const a = (answers || []).map(x => String(x === undefined || x === null ? '' : x).trim()); let k = a.length; while (k > 0 && a[k - 1] === '-') k--;
   const r = []; for (let i = k + 1; i <= a.length; i++) r.push(i); return r;
 }
+// 짧은 이름: 서술형은 「서1」, 아니면 「25번」 (정답 칸 위 번호와 같다)
+function numShort(answers, n, essay) { const t = numNameOf(answers, n, essay), m = t.match(/^서술형 (\d+)번$/); return m ? '서' + m[1] : t; }
 function numNameOf(answers, n, essay) {
   if (Array.isArray(essay)) { const i = essay.indexOf(n); return i >= 0 ? '서술형 ' + (i + 1) + '번' : n + '번'; }
   const a = (answers || []).map(x => String(x === undefined || x === null ? '' : (x.answer !== undefined ? x.answer : x)).trim()); let k = a.length; while (k > 0 && a[k - 1] === '-') k--;
