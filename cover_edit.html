@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>교재 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150510">
+<link rel="stylesheet" href="css/style.css?v=202612150540">
 <style>
   .ce-row { padding:10px 0; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
   .ce-row:first-child { border-top:0; }
@@ -57,13 +57,15 @@
     </div>
   </div>
 </template>
-<script src="js/vendor/pdf.min.js?v=202612150510"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612150510"></script>
-<script src="js/config.js?v=202612150510"></script>
-<script src="js/api.js?v=202612150510"></script>
-<script src="js/common.js?v=202612150510"></script>
-<script src="js/bankcore.js?v=202612150510"></script>
-<script src="js/coverdesign.js?v=202612150510"></script>
+<script src="js/vendor/pdf.min.js?v=202612150540"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612150540"></script>
+<script src="js/config.js?v=202612150540"></script>
+<script src="js/api.js?v=202612150540"></script>
+<script src="js/common.js?v=202612150540"></script>
+<script src="js/bankcore.js?v=202612150540"></script>
+<script src="js/coverdesign.js?v=202612150540"></script>
+<script src="js/tocfix.js?v=202612150540"></script>
+<script src="js/tocbuild.js?v=202612150540"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -178,6 +180,45 @@ async function srvList() { const r = await callApi('mergeList', { password: getT
 const pickPdf = () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf'; i.onchange = () => res(i.files[0] || null); i.click(); });
 const mb = n => (n / 1048576).toFixed(0) + 'MB';
 let SERVER_LOADED = false, SERVER_ERR = '';
+// 저장된 강사용 합본의 목차를 강사용 쪽 번호 기준으로 새로 만들고(학생교재 쪽수 표시 포함) 서버 파일을 같은 id로 바꿔 올린다
+async function fixSavedToc(it, btn) {
+  const rec = it.rec || null;
+  if (!confirm('「' + it.name + '」 강사용 교재의 목차를 강사용 쪽 번호 기준으로 새로 만들고, 문제 쪽마다 「학생교재 몇 쪽」을 적어서 서버(드라이브) 파일을 바꿔 올려요.\n\n• 원본 파일을 다시 올릴 필요는 없어요.\n• 몇 분 걸릴 수 있으니 창을 닫지 마세요.\n• 이미 고친 교재에 또 눌러도 쪽수 표시는 겹치지 않아요.\n\n진행할까요?')) return;
+  const say = t => { btn.textContent = t.length > 46 ? t.slice(0, 46) + '…' : t; };
+  try {
+    say('강사용 파일 가져오는 중...');
+    const tBlob = (rec && rec.teacher) || await serverDownload(it.sT.fileId, (i, n) => say('강사용 받는 중... ' + i + '/' + n), it.name + ' 강사용');
+    let sBlob = (rec && rec.student) || null;
+    if (!sBlob && it.sS) { try { sBlob = await serverDownload(it.sS.fileId, (i, n) => say('학생용 받는 중... ' + i + '/' + n), it.name + ' 학생용'); } catch (e) { sBlob = null; } }
+    const raw = rec || {};
+    const r = await TocFix.rebuild({ bytes: new Uint8Array(await tBlob.arrayBuffer()), studentBytes: sBlob ? new Uint8Array(await sBlob.arrayBuffer()) : null, coverSecs: raw.cover && raw.cover.secs, bookName: it.name, insertToc: insertGeneratedToc, say: say, noNotes: !!raw.tocFixed });
+    const nb = new Blob([r.bytes], { type: 'application/pdf' });
+    // 되돌리기용으로 고치기 전 파일을 따로 보관한다 (보관이 안 되면 바꾸지 않는다)
+    if (it.sT) { say('되돌리기용 원래 파일을 서버에 보관하는 중...'); try { await serverUpload({ id: it.id + '_beforetoc', name: it.name + ' [목차 고치기 전]' }, 'teacher', tBlob, (i, n) => say('되돌리기용 보관 ' + i + '/' + n)); } catch (e) { throw new Error('되돌리기용 보관이 안 돼서 바꾸지 않았어요. 아무것도 바뀌지 않았어요. (' + e.message + ')'); } }
+    if (rec) { const m2 = Object.assign({}, rec, { teacher: nb, tocFixed: true, beforeToc: rec.beforeToc || rec.teacher || tBlob }); try { await mergeDbPut(m2); } catch (e) { console.warn('local save', e); } }
+    let ok = true;
+    if (it.sT) { say('서버에 바꿔 올리는 중...'); try { await serverUpload({ id: it.id, name: it.name }, 'teacher', nb, (i, n) => say('서버에 올리는 중... ' + i + '/' + n)); } catch (e) { ok = false; console.warn(e); } }
+    const sm = r.summary || {};
+    alert('목차를 새로 만들었어요 (단원 ' + sm.sections + '개, 목차 ' + sm.tocPagesNew + '쪽' + (sm.student ? ', 학생교재 쪽수 표시 포함' : ', 학생용을 못 읽어 학생 쪽수는 빠짐') + ').\n' + (it.sT ? (ok ? '서버(드라이브) 파일도 바꿔 올렸어요.' : '서버 업로드는 확인되지 않았어요. 목록에서 ☁ 보관 상태를 확인해 주세요.') : '') + (rec ? '' : '\n(이 기기에는 저장하지 않았어요. 필요하면 서버 파일을 내려받아 쓰세요.)'));
+  } catch (e) { alert('목차를 고치지 못했어요: ' + e.message); }
+  renderList(true);
+}
+// 목차 고치기를 되돌린다: 고치기 전 강사용 파일을 다시 쓰고 서버 파일도 바꾼다
+async function undoSavedToc(it, btn) {
+  const rec = it.rec || null;
+  if (!confirm('「' + it.name + '」 강사용 교재를 목차 고치기 전 파일로 되돌려요. 서버(드라이브) 파일도 바뀌어요. 진행할까요?')) return;
+  const say = t => { btn.textContent = t.length > 46 ? t.slice(0, 46) + '…' : t; };
+  try {
+    say('되돌릴 파일 가져오는 중...');
+    const blob = (rec && rec.beforeToc) || await serverDownload(it.sB.fileId, (i, n) => say('받는 중... ' + i + '/' + n), it.name + ' 되돌리기');
+    if (rec) { const m2 = Object.assign({}, rec, { teacher: blob, tocFixed: false }); delete m2.beforeToc; await mergeDbPut(m2); }
+    let ok = true;
+    if (it.sT) { say('서버에 되돌려 올리는 중...'); try { await serverUpload({ id: it.id, name: it.name }, 'teacher', blob, (i, n) => say('서버에 올리는 중... ' + i + '/' + n)); } catch (e) { ok = false; } }
+    if (ok && it.sB) { try { await callApi('mergeDelete', { password: getTeacherPassword(), id: it.id + '_beforetoc' }); } catch (e) {} }
+    alert(ok ? '되돌렸어요.' : '이 기기 파일은 되돌렸지만 서버 올리기는 확인되지 않았어요. 서버 보관본을 다시 확인해 주세요.');
+  } catch (e) { alert('되돌리지 못했어요: ' + e.message); }
+  renderList(true);
+}
 async function renderList(fresh) {
   let local = []; try { local = await mergeDbAll(); } catch (e) {}
   // 서버 목록(구글 서버라 몇 초 걸려요)은 기다리지 않고, 이 기기 목록을 먼저 보여 준 뒤 도착하면 다시 그린다
@@ -188,9 +229,10 @@ async function renderList(fresh) {
   let srvErr = SERVER_ERR;
   const by = {};
   const origSrv = {};
-  SERVER.forEach(m => { if (/_orig$/.test(m.id)) { origSrv[m.id.replace(/_orig$/, '')] = m.teacher; return; } by[m.id] = { id: m.id, name: m.name, date: m.date, sT: m.teacher, sS: m.student }; });
+  const backSrv = {};
+  SERVER.forEach(m => { if (/_beforetoc$/.test(m.id)) { backSrv[m.id.replace(/_beforetoc$/, '')] = m.teacher; return; } if (/_orig$/.test(m.id)) { origSrv[m.id.replace(/_orig$/, '')] = m.teacher; return; } by[m.id] = { id: m.id, name: m.name, date: m.date, sT: m.teacher, sS: m.student }; });
   local.forEach(m => { const r = by[m.id] = by[m.id] || { id: m.id, name: m.name, date: m.date }; r.rec = m; });
-  Object.keys(by).forEach(k => { by[k].sO = origSrv[k]; });
+  Object.keys(by).forEach(k => { by[k].sO = origSrv[k]; by[k].sB = backSrv[k]; });
   const all = Object.keys(by).map(k => by[k]).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const box = $('list');
   if (!all.length) { box.className = 'muted'; box.innerHTML = '저장된 교재가 없어요. 「교재 만들기」에서 교재를 만들면 여기에 나타나요.' + (srvErr ? '<br>' + esc(srvErr) : ''); return; }
@@ -215,6 +257,10 @@ async function renderList(fresh) {
       const upload = (b, word) => serverUpload({ id: f.srvId, name: f.srvName }, f.srvKind, f.loc, (i, n) => { b.textContent = '☁ ' + word + ' ' + i + '/' + n; });
       const tooBig = () => { if (f.loc.size > 150e6) throw new Error(f.lab + ' 파일이 150MB를 넘어서 서버에 보관할 수 없어요.'); };
       if (f.loc) add('⬇ 내려받기', async () => { blobDl(f.loc, f.dl); });
+      if (f.key === 'teacher' && (f.loc || f.srv)) {
+        add('📑 목차 고쳐 새로 만들기', async b => { await fixSavedToc(it, b); });
+        if ((rec && rec.beforeToc) || it.sB) add('↩ 목차 고치기 되돌리기', async b => { await undoSavedToc(it, b); });
+      }
       if (!f.loc && f.srv) add('📱 이 기기로 내려받아 저장', async b => { const blob = await serverDownload(f.srv.fileId, (i, n) => { b.textContent = n === '?' ? '받는 중... 서버에 요청했어요(처음엔 몇 초 걸려요)' : '받는 중... ' + i + '/' + n; }, (it.name || '교재') + ' ' + f.lab); const cur = (await mergeDbGet(it.id)) || { id: it.id, name: it.name, date: it.date }; cur[f.key] = blob; await mergeDbPut(cur); blobDl(blob, f.dl); });
       if (!f.loc && f.key === 'original' && rec) add('📎 원본 교재 PDF 저장 (이 기기에)', async () => { const file = await pickPdf(); if (!file) return; const cur = (await mergeDbGet(it.id)) || rec; cur.original = file; await mergeDbPut(cur); });
       if (f.loc && !f.srv) add('☁ 서버에 보관', async b => { tooBig(); await upload(b, '올리는 중...'); alert(f.lab + ' 서버 보관 완료'); });
