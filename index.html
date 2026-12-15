@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612152100">
+<link rel="stylesheet" href="css/style.css?v=202612152110">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -42,7 +42,6 @@
     <a href="analytics.html">📊 학습 분석<small>시험 통계 · 학생 리포트 · 성적 추이 · 복습 현황</small></a>
     <a href="weak.html" id="weak-link">🎯 약점 분석<small>오답률 높은 문항 · 반복 오답 학생</small></a>
     <a href="student_status.html">👥 학생별 현황<small>숙제 읽음·완료와 틀린 문제 복습 현황을 한 표로</small></a>
-    <a href="homework.html">📚 숙제 현황<small>학생 앱에 올린 숙제의 읽음·완료 여부</small></a>
     <a href="feedback.html">👩‍🏫 점수 확인·피드백<small>학생 점수를 보고 「잘했어요」 같은 한마디를 남기면 학생 앱에 떠요</small></a>
     <div style="font-weight:800;font-size:13px;color:#475569;margin:10px 2px 4px;">🛠️ 시험지 점검 · 문제은행</div>
     <a href="answer_check.html">🛠️ 정답 점검<small>객관식인데 주관식으로 저장된 시험지를 찾아 정답을 바로 고쳐요</small></a>
@@ -60,9 +59,9 @@
   </div></details>
 </template>
 
-<script src="js/config.js?v=202612152100"></script>
-<script src="js/api.js?v=202612152100"></script>
-<script src="js/common.js?v=202612152100"></script>
+<script src="js/config.js?v=202612152110"></script>
+<script src="js/api.js?v=202612152110"></script>
+<script src="js/common.js?v=202612152110"></script>
 <script>
 if (!getTeacherPassword()) { location.replace('teacher_login.html'); }
 const MORE = { appr: 0, weak: 0 };
