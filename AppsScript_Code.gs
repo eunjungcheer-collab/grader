@@ -1431,7 +1431,7 @@ function actionSetFeedback_(p) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SCORES), items = Array.isArray(p.items) ? p.items : [];
   if (!items.length) return { ok: false, error: '보낼 항목이 없어요.' };
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
-  let n = 0, miss = 0;
+  let n = 0, miss = 0; const notify = [];      // 새로 남기거나 바뀐 멘트만 학생에게 알림을 보낸다 (같은 멘트를 다시 보내는 재시도에는 알림이 또 가지 않는다)
   try {
     if (String(sheet.getRange(1, 13).getValue()) !== 'feedback') { sheet.getRange(1, 13).setValue('feedback'); sheet.getRange(1, 14).setValue('feedbackAt'); }
     const now = new Date().toISOString();
@@ -1446,12 +1446,18 @@ function actionSetFeedback_(p) {
       let q = exact[nk + '|' + (isFinite(t1) ? t1 : String(it.submittedAt))]; if (q === undefined) q = latest[nk];
       if (q === undefined) { miss++; return; }
       const t = String(it.text === undefined || it.text === null ? '' : it.text).replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (t && String(cur[q][0] || '') !== t) notify.push({ name: String(it.studentName), examId: String(it.examId), text: t });
       cur[q] = [t, t ? now : '']; n++;
     });
     if (n) sheet.getRange(2, 13, cur.length, 2).setValues(cur);
   } finally { lock.releaseLock(); }
   bustCache_();
-  return { ok: true, saved: n, missed: miss };
+  let pushed = 0;
+  try {
+    const ss1 = SpreadsheetApp.getActiveSpreadsheet();
+    notify.slice(0, 40).forEach(function (x) { try { if (pushToStudent_(x.name, '👩‍🏫 선생님이 확인했어요', examTitleOf_(ss1, x.examId) + ' · ' + x.text.slice(0, 80))) pushed++; } catch (e) {} });
+  } catch (e) {}
+  return { ok: true, saved: n, missed: miss, pushed: pushed };
 }
 function actionDeleteSubmission_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
@@ -3502,6 +3508,7 @@ function actionHomeBadges_(p) {
   try { out.alerts = actionListAlerts_(p); } catch (e) { out.alerts = null; }
   try { const r = actionListStudents_(p); out.pending = r.ok ? r.students.filter(function (x) { return x.pending; }).length : 0; } catch (e) { out.pending = 0; }
   try { const sc = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SCORES), ln = sc.getLastRow(); let n = 0; if (ln >= 2) sc.getRange(2, 8, ln - 1, 3).getValues().forEach(function (r) { if (r[1] && String(r[1]) !== 'N' && !r[2] && !(Number(r[0]) >= 1)) n++; }); out.fixReq = n; } catch (e) { out.fixReq = 0; }
+  try { const sc2 = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SCORES); out.scoreRows = sc2 ? Math.max(0, sc2.getLastRow() - 1) : 0; } catch (e) { out.scoreRows = 0; }      // 제출 기록 줄 수 (홈에서 「새 학기 정리 권장」 안내용)
   try { const w = actionWeakReport_({ password: p.password, countOnly: true }); out.weak = w.ok ? w.count : 0; } catch (e) { out.weak = 0; }
   return out;
 }

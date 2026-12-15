@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150615">
+<link rel="stylesheet" href="css/style.css?v=202612152100">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -38,34 +38,49 @@
   </div>
   <div id="tpush" class="hint" style="display:none;margin:10px 0;padding:12px 14px;border:1.5px dashed var(--line);border-radius:12px;background:#fff;"></div>
   <details class="hm" id="more-box"><summary id="more-sum">🔧 분석 · 문제은행 · 학생 관리</summary><div class="hm-list">
+    <div style="font-weight:800;font-size:13px;color:#475569;margin:10px 2px 4px;">📊 분석 · 피드백</div>
     <a href="analytics.html">📊 학습 분석<small>시험 통계 · 학생 리포트 · 성적 추이 · 복습 현황</small></a>
     <a href="weak.html" id="weak-link">🎯 약점 분석<small>오답률 높은 문항 · 반복 오답 학생</small></a>
-    <a href="feedback.html">👩‍🏫 점수 확인·피드백<small>학생 점수를 보고 「잘했어요」 같은 한마디를 남기면 학생 앱에 떠요</small></a>
     <a href="student_status.html">👥 학생별 현황<small>숙제 읽음·완료와 틀린 문제 복습 현황을 한 표로</small></a>
     <a href="homework.html">📚 숙제 현황<small>학생 앱에 올린 숙제의 읽음·완료 여부</small></a>
-    <a href="data_manage.html">🗄️ 데이터 관리<small>기록 백업 · 드라이브에 쌓인 교재 용량 · 임시 파일 정리</small></a>
-    <a href="trash.html">♻️ 최근 삭제 · 되살리기<small>실수로 지운 시험지·문항·기록 (30일)</small></a>
+    <a href="feedback.html">👩‍🏫 점수 확인·피드백<small>학생 점수를 보고 「잘했어요」 같은 한마디를 남기면 학생 앱에 떠요</small></a>
+    <div style="font-weight:800;font-size:13px;color:#475569;margin:10px 2px 4px;">🛠️ 시험지 점검 · 문제은행</div>
     <a href="answer_check.html">🛠️ 정답 점검<small>객관식인데 주관식으로 저장된 시험지를 찾아 정답을 바로 고쳐요</small></a>
-    <a href="student_guide.html">📖 학생용 사용법<small>답안 입력·이어풀기·수정 안내문 (인쇄 가능)</small></a>
-    <a href="student_admin.html">📱 학생용 앱<small>주소 · 가입 승인 · 알림 설정</small></a>
-    <a href="bank_list.html">🗃️ 문제은행 보기</a>
+    <a href="teacher_new.html?review=1">🕘 최근 등록 시험지 정답·단원 확인<small>다른 기기에서 등록한 것 포함</small></a>
     <a href="unit_check.html">🔎 단원 판별<small>파일을 올리면 단원을 알려줘요</small></a>
+    <a href="bank_list.html">🗃️ 문제은행 보기</a>
+    <div style="font-weight:800;font-size:13px;color:#475569;margin:10px 2px 4px;">📚 교재</div>
     <a href="book_register.html">📚 교재 만들기</a>
     <a href="cover_edit.html">🎨 교재 관리<small>표지 도안·색, 강사용/학생용 표시 위치를 화면에서 보며 고쳐요</small></a>
-    <a href="teacher_new.html?review=1">🕘 최근 등록 시험지 정답·단원 확인<small>다른 기기에서 등록한 것 포함</small></a>
+    <div style="font-weight:800;font-size:13px;color:#475569;margin:10px 2px 4px;">⚙️ 학생 앱 · 관리</div>
+    <a href="student_admin.html">📱 학생용 앱<small>주소 · 가입 승인 · 알림 설정</small></a>
+    <a href="student_guide.html">📖 학생용 사용법<small>답안 입력·이어풀기·수정 안내문 (인쇄 가능)</small></a>
+    <a href="data_manage.html">🗄️ 데이터 관리<small>기록 백업 · 드라이브에 쌓인 교재 용량 · 임시 파일 정리</small></a>
+    <a href="trash.html">♻️ 최근 삭제 · 되살리기<small>실수로 지운 시험지·문항·기록 (30일)</small></a>
   </div></details>
 </template>
 
-<script src="js/config.js?v=202612150615"></script>
-<script src="js/api.js?v=202612150615"></script>
-<script src="js/common.js?v=202612150615"></script>
+<script src="js/config.js?v=202612152100"></script>
+<script src="js/api.js?v=202612152100"></script>
+<script src="js/common.js?v=202612152100"></script>
 <script>
 if (!getTeacherPassword()) { location.replace('teacher_login.html'); }
 const MORE = { appr: 0, weak: 0 };
 function moreSum() { const el = document.getElementById('more-sum'); if (el) el.innerHTML = '🔧 분석 · 문제은행 · 학생 관리' + (MORE.weak ? ' <b style="color:#C1392B;">· 반복 오답 ' + MORE.weak + '명</b>' : '') + (MORE.appr ? ' <b style="color:#C1392B;">· 승인 대기 ' + MORE.appr + '명</b>' : ''); }
 renderHeader();
 // 홈 배지(새 제출·미제출 / 가입 승인 대기 / 반복 오답): 서버에 한 번만 묻고, 지난번 값은 먼저 바로 보여 준다
+const TERM_WARN_ROWS = 3000;      // 제출 기록이 이 줄 수를 넘으면 새 학기 정리를 권장한다
+function termHint(n) {
+  let box = document.getElementById('term-hint'); const cont = document.getElementById('tpush');
+  let snooze = 0; try { snooze = +localStorage.getItem('termHintSnooze') || 0; } catch (e) {}
+  if (!n || n < TERM_WARN_ROWS || Date.now() < snooze) { if (box) box.remove(); return; }
+  if (!box && cont) { box = document.createElement('div'); box.id = 'term-hint'; box.style.cssText = 'margin:10px 0;padding:12px 14px;border:2px solid #F59E0B;border-radius:12px;background:#FFFBEB;color:#7A4B00;font-size:14px;'; cont.parentNode.insertBefore(box, cont); }
+  if (!box) return;
+  box.innerHTML = '<b>🌱 새 학기 정리를 권장해요</b><div style="margin-top:4px;">학생 제출 기록이 <b>' + n.toLocaleString() + '건</b> 쌓였어요. 기록이 많을수록 목록·검색·알림이 느려져요. 학기가 끝났다면 <b>백업하고 비우기</b>로 정리해 주세요 (백업이 성공해야만 비워요).</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><a class="btn primary" href="records.html#bk-term" style="padding:6px 12px;">🌱 새 학기 정리하러 가기</a><button type="button" class="btn outline" id="term-snooze" style="padding:6px 12px;">2주 뒤에 다시 알려 줘</button></div>';
+  document.getElementById('term-snooze').onclick = function () { try { localStorage.setItem('termHintSnooze', String(Date.now() + 14 * 86400000)); } catch (e) {} box.remove(); };
+}
 function paintBadges(r, since) {
+  termHint(r.scoreRows);
   const a = document.getElementById('alerts-link');
   if (r.alerts && r.alerts.ok && a) {
     const n = (since ? r.alerts.recent.length : 0), m = r.alerts.missed.length;

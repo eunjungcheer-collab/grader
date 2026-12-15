@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>데이터 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612150615">
+<link rel="stylesheet" href="css/style.css?v=202612152100">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,6 +14,11 @@
 <template id="page-content">
   <span class="backlink"><a href="index.html">← 홈으로</a></span>
   <h1>🗄️ 데이터 관리</h1>
+  <div class="card" id="st-card"><b>🩺 자가 점검</b>
+    <p class="hint" style="margin:6px 0 8px;">버튼 한 번으로 서버 연결·읽기·저장 기능·서버 코드 버전·이 기기 상태를 확인해요. <b>실제 시험지·기록은 바꾸지 않아요</b> (없는 번호로 요청해 「없다」는 답이 오는지만 봐요).</p>
+    <button type="button" class="btn primary" id="st-go" style="padding:8px 14px;">🩺 점검 시작</button>
+    <div id="st-out" style="margin-top:10px;"></div>
+  </div>
   <p class="muted">학생 기록 백업과 드라이브 정리를 한곳에서 해요. 백업은 <b>구글 시트(글자 기록)만</b> 복사해 두는 거라 용량이 아주 작아요. 교재·시험지 PDF는 백업 대상이 아니에요.</p>
   <div class="card"><b>💾 기록 백업</b>
     <div id="bk-badge"></div><div id="bk-info" class="hint" style="margin-top:8px;">불러오는 중...</div>
@@ -109,15 +114,38 @@
     <div id="nm-msg" class="hint" style="margin-top:6px;"></div>
   </div>
 </template>
-<script src="js/config.js?v=202612150615"></script>
-<script src="js/api.js?v=202612150615"></script>
-<script src="js/common.js?v=202612150615"></script>
-<script src="js/pdfui.js?v=202612150615"></script>
+<script src="js/config.js?v=202612152100"></script>
+<script src="js/api.js?v=202612152100"></script>
+<script src="js/common.js?v=202612152100"></script>
+<script src="js/pdfui.js?v=202612152100"></script>
 <script>
 requireLogin();
 renderHeader({});
 const $ = id => document.getElementById(id), e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const D = iso => { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+// ── 자가 점검 ──
+$('st-go').addEventListener('click', async () => {
+  const btn = $('st-go'), out = $('st-out'); btn.disabled = true; out.innerHTML = ''; const pw = getTeacherPassword(); let bad = 0, warn = 0;
+  const row = (ok, name, detail) => { if (ok === false) bad++; else if (ok === null) warn++; out.insertAdjacentHTML('beforeend', '<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed #E2E8F0;"><span style="width:22px;">' + (ok === true ? '✅' : ok === null ? '⚠️' : '❌') + '</span><span><b>' + e(name) + '</b><span class="hint" style="margin-left:6px;">' + e(detail || '') + '</span></span></div>'); };
+  const call = async (action, params) => { const t0 = Date.now(); try { const r = await callApi(action, Object.assign({ password: pw }, params || {})); return { r: r, ms: Date.now() - t0 }; } catch (er) { return { r: { ok: false, error: er.message || String(er) }, ms: Date.now() - t0, thrown: true }; } };
+  btn.textContent = '점검 중...';
+  const ex = await call('listExams'); row(!!(ex.r && ex.r.ok), '서버 연결 · 시험지 읽기', ex.r && ex.r.ok ? ((ex.r.exams || []).length + '개 시험지, ' + (ex.ms / 1000).toFixed(1) + '초') : (ex.r && ex.r.error));
+  if (!(ex.r && ex.r.ok)) { out.insertAdjacentHTML('beforeend', '<div class="hint" style="margin-top:8px;color:#B91C1C;font-weight:700;">서버에 연결되지 않아 나머지는 점검하지 못했어요. 인터넷과 로그인을 확인한 뒤 다시 눌러 주세요.</div>'); btn.disabled = false; btn.textContent = '🩺 점검 다시 하기'; return; }
+  if (ex.ms > 8000) row(null, '응답 속도', '8초 이상 걸렸어요. 제출 기록이 많으면 느려져요 → 새 학기 정리를 권장해요');
+  const sb = await call('listSubmissions'); row(!!(sb.r && sb.r.ok), '제출 기록 읽기', sb.r && sb.r.ok ? ((sb.r.submissions || []).length + '건, ' + (sb.ms / 1000).toFixed(1) + '초') : (sb.r && sb.r.error));
+  const qb = await call('listQuestions'); row(!!(qb.r && qb.r.ok), '문제은행 읽기', qb.r && qb.r.ok ? ((qb.r.questions || []).length + '문항') : (qb.r && qb.r.error));
+  const rs = await call('getRosters'); row(!!(rs.r && rs.r.ok), '학생 명단 읽기', rs.r && rs.r.ok ? '정상' : (rs.r && rs.r.error));
+  // 서버 코드가 새 기능을 알고 있는지: 없는 번호·빈 목록으로 요청해서 「unknown action」이 아닌 답이 오면 그 기능이 배포돼 있다 (아무것도 저장되지 않는다)
+  const probes = [['setFeedback', { items: [] }, '피드백 보내기'], ['saveExamRegions', { id: '__selftest__', kind: 'q', n: 1, value: null }, '영역 저장'], ['setExamQuestionTexts', { id: '__selftest__', items: {} }, '문항 글자 이어 두기'], ['deleteExamQuestions', { id: '__selftest__', nums: [1] }, '없는 문항 지우기'], ['updateQuestion', { id: '__selftest__' }, '문항 수정(영역 그림 저장)'], ['updateQuestions', { updates: [] }, '문항 일괄 수정(단원 한꺼번에)']];
+  for (const pr of probes) { const c = await call(pr[0], pr[1]); const old = c.r && /unknown action|모르는 기능|옛날 버전/.test(String(c.r.error || '')); const wrote = c.r && c.r.ok === true && pr[0] !== 'updateQuestions' && pr[0] !== 'setFeedback'; row(old ? false : wrote ? null : true, pr[1] ? pr[2] : pr[0], old ? '서버 코드가 옛 버전이에요 (자동 배포가 아직 안 끝났거나 실패)' : wrote ? '요청이 성공으로 처리됐어요 (점검용 가짜 번호인데 저장 요청이 받아들여짐 — 알려 주세요)' : '서버에 배포돼 있어요'); }
+  // 이 기기
+  let q = null; try { q = JSON.parse(localStorage.getItem('offq_v1') || '[]').length; } catch (er) {}
+  row(q ? null : true, '대기 중인 저장', q ? q + '건이 인터넷 연결을 기다리고 있어요 (연결되면 자동 전송)' : '없음');
+  try { if (navigator.storage && navigator.storage.estimate) { const es = await navigator.storage.estimate(); const pct = es.quota ? es.usage / es.quota * 100 : 0; row(pct < 70 ? true : null, '이 기기 저장 공간', MB(es.usage) + ' 사용 (' + pct.toFixed(0) + '%)' + (pct >= 70 ? ' — 많이 찼어요. 교재 관리에서 이 기기 사본을 지우세요' : '')); } } catch (er) {}
+  row(navigator.onLine ? true : false, '인터넷', navigator.onLine ? '연결됨' : '연결 안 됨');
+  out.insertAdjacentHTML('beforeend', '<div style="margin-top:10px;font-weight:800;color:' + (bad ? '#B91C1C' : warn ? '#B45309' : '#166534') + ';">' + (bad ? '❌ 문제가 ' + bad + '개 있어요. 위 ❌ 줄을 확인해 주세요.' : warn ? '⚠️ 확인할 것이 ' + warn + '개 있어요.' : '✅ 모두 정상이에요') + '</div>');
+  btn.disabled = false; btn.textContent = '🩺 점검 다시 하기';
+});
 const MB = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + 'GB' : (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + 'MB';
 async function loadUsage() {
   $('du-info').textContent = '계산하는 중... (폴더가 크면 20~40초 걸려요)'; $('du-list').innerHTML = ''; $('du-bar').style.display = 'none';

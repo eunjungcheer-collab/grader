@@ -204,7 +204,7 @@ async function callApi(action, params) {
 }
 window.askStudentPin = askStudentPin;
 // ── 오프라인 대기열: 인터넷이 끊겼을 때 한 저장·수정(두 번 실행돼도 안전한 것만)을 기기에 보관했다가 연결되면 자동 전송 ──
-const _OFFQ_KEY = 'offq_v1', _OFFQ_OK = /^(updateExamTitle|updateExamAnswers|updateSubmissionScore|updateQuestions?|setRosters|setAlertSettings|setToc|setPresets|setStuOptions|deleteAssignment|createAssignments|approveStudent)$/;
+const _OFFQ_KEY = 'offq_v1', _OFFQ_OK = /^(updateExamTitle|updateExamAnswers|updateSubmissionScore|updateQuestions?|setRosters|setAlertSettings|setToc|setPresets|setStuOptions|deleteAssignment|createAssignments|approveStudent|setFeedback|saveExamRegions|setExamQuestionTexts)$/;
 function _offqLoad() { try { return JSON.parse(localStorage.getItem(_OFFQ_KEY) || '[]'); } catch (e) { return []; } }
 function _offqSave(q) { try { localStorage.setItem(_OFFQ_KEY, JSON.stringify(q)); } catch (e) {} _offqBanner(); }
 function _offqAdd(payload) { const q = _offqLoad(); q.push({ t: Date.now(), p: payload }); _offqSave(q); }
@@ -233,11 +233,24 @@ window.offqFlush = offqFlush;
 window.addEventListener('online', offqFlush);
 window.addEventListener('load', () => { _offqBanner(); setTimeout(offqFlush, 1500); });
 
+const _SAFE_RETRY = /^(updateQuestions?|updateExamAnswers|updateExamTitle|updateSubmissionScore|setFeedback|saveExamRegions|setExamQuestionTexts|saveRedoUnits|saveExamOcr|setQuestionHeads|setToc|setPresets|setStuOptions|setRosters|setAlertSettings|setPushConfig|setExamSources|approveStudent|renameBook|linkBook)$/;   // 삭제 계열은 첫 요청이 이미 실행됐을 수 있어(두 번째는 「없다」는 오류가 됨) 자동으로 다시 보내지 않는다
+// 다시 보내는 중이면 화면 위쪽에 잠깐 알려 준다 (저장이 안 된 줄 알고 또 누르지 않게)
+function _retryNote(action, n, max) {
+  try {
+    let el = document.getElementById('retry-note');
+    if (!el) { el = document.createElement('div'); el.id = 'retry-note'; el.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:100001;background:#FEF3C7;color:#7A4B00;border:1px solid #F59E0B;border-radius:10px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.18);'; document.body.appendChild(el); }
+    el.textContent = '📶 인터넷이 잠깐 끊겼어요. 저장을 다시 보내는 중... (' + n + '/' + max + ')';
+    clearTimeout(el._t); el._t = setTimeout(() => { try { el.remove(); } catch (e) {} }, 6000);
+  } catch (e) {}
+}
 async function _callApiRaw(action, params) {
   const payload = Object.assign({ action: action }, params || {});
   // 조회(list/get)는 같은 요청을 다시 보내도 안전하니, 일시적인 네트워크 오류면 한 번 더 시도한다.
   // (저장·삭제 같은 건 두 번 실행되면 안 되니 다시 시도하지 않는다)
-  const retryable = /^(list|get)/.test(action);
+  // 같은 값을 다시 덮어써도 결과가 같은 저장(수정·이름 바꾸기·설정 등)도 네트워크가 끊기면 자동으로 최대 3번 더 보낸다.
+  // 순번이 밀리는 삭제(deleteExamQuestions)·새로 만드는 저장(saveQuestions, createExam 등)은 두 번 실행되면 안 되니 여기서 다시 보내지 않는다.
+  const readOnly = /^(list|get)/.test(action), safeSave = _SAFE_RETRY.test(action);
+  const retryable = readOnly || safeSave, maxRetry = safeSave ? 3 : 1;
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(window.APP_CONFIG.API_URL, {
@@ -256,8 +269,9 @@ async function _callApiRaw(action, params) {
       return out;
     } catch (e) {
       const network = e instanceof TypeError;          // "Failed to fetch" 같은 네트워크·보안 규칙 오류
-      if (retryable && attempt < 1 && (network || e instanceof SyntaxError)) {
-        await new Promise(r => setTimeout(r, 800));
+      if (retryable && attempt < maxRetry && (network || e instanceof SyntaxError)) {
+        if (safeSave) _retryNote(action, attempt + 1, maxRetry);
+        await new Promise(r => setTimeout(r, safeSave ? 1200 * (attempt + 1) : 800));
         continue;
       }
       if (network && _OFFQ_OK.test(action) && !navigator.onLine) { _offqAdd(payload); return { ok: true, queued: true }; }   // 인터넷이 끊긴 채 한 저장은 보관했다가 연결되면 자동으로 보낸다
