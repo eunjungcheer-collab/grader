@@ -55,12 +55,25 @@ const TocFix = (function () {
     for (let p = from; p <= N; p++) {
       if (say && (p - from) % 15 === 0) say('정답 쪽 단원 나누는 중... ' + (p - from) + '/' + (N - from + 1));
       const { H, lines } = await pageLines(doc, p), top = lines.filter(l => l.y < H * 0.2).slice(0, 6);
-      const nm = top.find(l => NAME_RE.test(l.text) && l.text.indexOf('|') < 0 && l.text.length < 60);
+      // 제목이 깨져 읽힌 쪽(앞에 「]」만 남음, 「(」 빠짐 등)도 단원 제목으로 인정하려고 앞쪽 찌꺼기를 지운다
+      const cl = t => String(t || '').replace(/^[^0-9]*\]\s*/, '').replace(/^\s*[\]\[)(·・,]+\s*/, '').trim();
+      // 두 단으로 짜인 쪽은 한 줄에 왼쪽·오른쪽 글자가 섞여 읽힌다. 「1-2.혼합물의 분리(02)」처럼 끝에 (01)·(02)가 붙은 제목을 줄 안에서 따로 뽑는다
+      let nm = null;
+      for (const l of top) {
+        if (l.text.indexOf('|') >= 0) continue;
+        const re = /\d+(?:\s*[‑‐\-]\s*\d+)*\s*\.\s*[^\[\]|()]{1,40}?\s*\(?\s*\d{2}\s*\)/g; let m;
+        while ((m = re.exec(l.text))) { if (!nm) nm = { y: l.y, text: m[0].replace(/\s*\(?\s*(\d{2})\s*\)$/, '($1)') }; }
+        if (nm) break;
+      }
+      if (!nm) { const nm0 = top.find(l => NAME_RE.test(cl(l.text)) && l.text.indexOf('|') < 0 && cl(l.text).length < 60); nm = nm0 && { y: nm0.y, text: cl(nm0.text) }; }
       if (nm) {
-        const tg = top.find(l => /공략|수준별|자료분석/.test(l.text) && /정답\s*및\s*해설/.test(l.text));
+        const tgl = top.find(l => /공략|수준별|자료분석/.test(l.text) && /정답\s*및\s*해설/.test(l.text));
+        const bm = top.map(l => (l.text.match(/\[\s*([^\]]*?)\s*공략\s*\]/) || [])[1]).find(Boolean);
+        const tg = tgl ? tgl : (bm ? { text: bm.trim() } : null);
         const name = strip(nm.text), tag = tg ? tg.text.replace(/[·・].*$/, '').trim() : '', last = secs[secs.length - 1];
         // 쪽마다 제목이 되풀이되는 교재가 있어서, 앞 쪽과 제목·분류가 똑같으면 같은 단원의 이어진 쪽으로 본다
-        if (last && last.ab === p - 1 && last.name === name && last.tag === tag) last.ab = p;
+        // 분류 줄(「[최다오답 공략]」)이 깨져 안 읽힌 쪽은 분류가 비어 있어도 같은 단원으로 본다
+        if (last && last.ab === p - 1 && last.name === name && (last.tag === tag || !tag || !last.tag)) { last.ab = p; if (tag && !last.tag) last.tag = tag; }
         else secs.push({ aa: p, ab: p, name: name, tag: tag });
       } else if (secs.length) secs[secs.length - 1].ab = p;
     }
@@ -81,7 +94,17 @@ const TocFix = (function () {
     let ans = [];
     if (wantAnswers) {
       ans = await answerSections(doc, div + 1, N, t => say(label + ' ' + t));
-      if (ans.length !== secs.length) throw new Error(label + ': 문제 단원 ' + secs.length + '개인데 정답 쪽에서 찾은 단원은 ' + ans.length + '개예요. (정답 쪽 제목 모양이 달라서 나누지 못했어요)');
+      if (ans.length !== secs.length) throw new Error(label + ': 문제 단원 ' + secs.length + '개인데 정답 쪽에서 찾은 단원은 ' + ans.length + '개예요. (정답 쪽 제목 모양이 달라서 나누지 못했어요) 찾은 단원: ' + ans.map(a => a.name + '[' + a.aa + ']').join(', ').slice(0, 400));
+      // 「1-1.○○」처럼 소단원 번호가 붙은 구간은 분류 줄이 안 읽힌 쪽이 있어도, 읽힌 쪽들의 분류가 모두 같으면 그 분류로 채운다
+      const subTags = [...new Set(ans.filter(a => /^\d+-\d+\./.test(a.name) && a.tag).map(a => a.tag))];
+      if (subTags.length === 1) ans.forEach(a => { if (!a.tag && /^\d+-\d+\./.test(a.name)) a.tag = subTags[0]; });
+      // 단원 번호가 거꾸로 가거나 같은 이름이 떨어져서 두 번 나오면 구간이 어긋난 것이라, 틀린 목차를 만들지 않고 멈춘다
+      const un = nm => { const m = String(nm).match(/^\s*(\d+)/); return m ? parseInt(m[1], 10) : 0; };
+      for (let i = 1; i < ans.length; i++) {
+        const dup = !!ans[i].tag && ans.slice(0, i).some(b => b.name === ans[i].name && b.tag === ans[i].tag);   // 분류가 안 읽힌 쪽은 같은 이름이 최다오답·최상위에 각각 있을 수 있어 비교하지 않는다
+        if (un(ans[i].name) && un(ans[i - 1].name) && un(ans[i].name) < un(ans[i - 1].name) && ans[i].tag === ans[i - 1].tag) throw new Error(label + ': 정답 쪽 단원 순서가 이상해요(' + ans[i - 1].name + ' 다음에 ' + ans[i].name + ', ' + ans[i].aa + '쪽). 목차를 만들지 않았어요.');
+        if (dup) throw new Error(label + ': 정답 쪽에서 「' + ans[i].tag + ' ' + ans[i].name + '」이 두 번 나와요(' + ans[i].aa + '쪽). 구간이 어긋나서 목차를 만들지 않았어요.');
+      }
     }
     return { pdf: pdf, doc: doc, N: N, tocEnd: qr[1] - 1, div: div, secs: secs, ans: ans };
   }
@@ -109,6 +132,8 @@ const TocFix = (function () {
     const unitOf = nm => { const m = String(nm).match(/^\s*(\d+)/); return m ? parseInt(m[1], 10) : 0; };
     const secs = T.secs.map((s, i) => Object.assign({ order: i, unit: unitOf(T.ans[i].name), unitName: '', tag: T.ans[i].tag, name: T.ans[i].name }, cs ? { name: cs[i].name, tag: cs[i].tag || '', unit: cs[i].unit, unitName: cs[i].unitName || '', order: cs[i].order } : {}, { qa: s.qa, qb: s.qb, aa: T.ans[i].aa, ab: T.ans[i].ab }));
     const first = T.pdf.getPage(0).getSize(), W = first.width, H = first.height;
+    // 옛 목차 쪽에 「학생 3~8」 같은 학생 쪽수가 이미 있었으면, 문제 쪽마다 붙인 「학생교재 ○쪽」 표시도 이미 있는 것이라 다시 붙이지 않는다
+    let hadNotes = false; try { const pl = await pageLines(T.doc, 2); hadNotes = /학생\s*\d+\s*[~∼-]?\s*\d*/.test(pl.lines.map(l => l.text).join(' ')); } catch (e) {}
     say('옛 목차 쪽의 QR 상자를 따 두는 중...');
     const qrBox = await grabMultiQr(T.doc, W, H);
     const pdf = T.pdf;
@@ -126,7 +151,7 @@ const TocFix = (function () {
       for (let i = 1; i <= K; i++) { const pg = pdf.getPage(i), t = String(i + 1), tw = font0.widthOfTextAtSize(t, 9.5); pg.drawText(t, { x: pg.getWidth() / 2 - tw / 2, y: 16, size: 9.5, font: font0, color: PDFLib.rgb(0.1, 0.1, 0.1) }); } }
     // 문제 쪽마다 「학생교재 N~M쪽」 (단원 전체 범위) — 쪽번호 옆
     let noted = 0;
-    const already = /tocfix:v1/.test(String(pdf.getKeywords() || ''));
+    const already = /tocnotes:v1/.test(String(pdf.getKeywords() || '')) || hadNotes;
     if (already) say('이미 고친 파일이라 학생교재 쪽수 표시는 다시 붙이지 않아요');
     if (S && !o.noNotes && !already) {
       const font = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold), cache = {};
@@ -147,9 +172,9 @@ const TocFix = (function () {
       }
     }
     say('저장하는 중...');
-    try { pdf.setKeywords([String(pdf.getKeywords() || '').replace(/\s*tocfix:v1/g, '').trim(), 'tocfix:v1'].filter(Boolean)); } catch (e) {}
+    try { pdf.setKeywords([String(pdf.getKeywords() || '').replace(/\s*tocfix:v1/g, '').replace(/\s*tocnotes:v1/g, '').trim(), 'tocfix:v1', (noted || already) && S ? 'tocnotes:v1' : ''].filter(Boolean)); } catch (e) {}
     const out = await pdf.save();
     return { bytes: out, summary: { sections: n, tocPagesOld: K, tocPagesNew: nIns, divider: T.div - K, pages: out.length, notes: noted, student: !!S, namesFrom: cs ? '저장된 교재 정보' : '정답 쪽 제목' }, secs: secs.map(s => ({ name: s.name, tag: s.tag, qa: pos(s.qa), qb: pos(s.qb), aa: pos(s.aa), ab: pos(s.ab) })) };
   }
-  return { rebuild: rebuild, analyze: analyze, qrPages: qrPages };
+  return { rebuild: rebuild, analyze: analyze, qrPages: qrPages, answerSections: answerSections, findDivider: findDivider, pageLines: pageLines };
 })();

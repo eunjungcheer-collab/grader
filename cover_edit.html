@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>교재 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612152110">
+<link rel="stylesheet" href="css/style.css?v=202612152230">
 <style>
   .ce-row { padding:10px 0; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
   .ce-row:first-child { border-top:0; }
@@ -57,16 +57,16 @@
     </div>
   </div>
 </template>
-<script src="js/vendor/pdf.min.js?v=202612152110"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612152110"></script>
-<script src="js/config.js?v=202612152110"></script>
-<script src="js/api.js?v=202612152110"></script>
-<script src="js/common.js?v=202612152110"></script>
-<script src="js/bankcore.js?v=202612152110"></script>
-<script src="js/coverdesign.js?v=202612152110"></script>
-<script src="js/tocfix.js?v=202612152110"></script>
-<script src="js/tocbuild.js?v=202612152110"></script>
-<script src="js/tocverify.js?v=202612152110"></script>
+<script src="js/vendor/pdf.min.js?v=202612152230"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612152230"></script>
+<script src="js/config.js?v=202612152230"></script>
+<script src="js/api.js?v=202612152230"></script>
+<script src="js/common.js?v=202612152230"></script>
+<script src="js/bankcore.js?v=202612152230"></script>
+<script src="js/coverdesign.js?v=202612152230"></script>
+<script src="js/tocfix.js?v=202612152230"></script>
+<script src="js/tocbuild.js?v=202612152230"></script>
+<script src="js/tocverify.js?v=202612152230"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -191,6 +191,11 @@ async function fixSavedToc(it, btn, quiet) {
     const tBlob = (rec && rec.teacher) || await serverDownload(it.sT.fileId, (i, n) => say('강사용 받는 중... ' + i + '/' + n), it.name + ' 강사용');
     let sBlob = (rec && rec.student) || null;
     if (!sBlob && it.sS) { try { sBlob = await serverDownload(it.sS.fileId, (i, n) => say('학생용 받는 중... ' + i + '/' + n), it.name + ' 학생용'); } catch (e) { sBlob = null; } }
+    if (!sBlob) {
+      // 학생용을 못 받으면 목차에 학생 쪽수가 빠진다. 조용히 넘어가지 않고 알려 준다
+      if (quiet) throw new Error('학생용 파일을 받지 못해 건너뛰었어요 (학생 쪽수가 빠진 목차가 만들어지기 때문이에요). 이 교재만 따로 눌러 주세요.');
+      if (!confirm('학생용 파일을 받지 못했어요. 이대로 진행하면 목차에 「학생 ○쪽」이 빠져요.\n\n그래도 강사용 쪽 번호만으로 목차를 새로 만들까요?')) { renderList(true); return; }
+    }
     const raw = rec || {};
     const r = await TocFix.rebuild({ bytes: new Uint8Array(await tBlob.arrayBuffer()), studentBytes: sBlob ? new Uint8Array(await sBlob.arrayBuffer()) : null, coverSecs: raw.cover && raw.cover.secs, bookName: it.name, insertToc: insertGeneratedToc, say: say, noNotes: !!raw.tocFixed });
     const nb = new Blob([r.bytes], { type: 'application/pdf' });
@@ -201,7 +206,7 @@ async function fixSavedToc(it, btn, quiet) {
     if (it.sT) { say('서버에 바꿔 올리는 중...'); try { await serverUpload({ id: it.id, name: it.name }, 'teacher', nb, (i, n) => say('서버에 올리는 중... ' + i + '/' + n)); } catch (e) { ok = false; console.warn(e); } }
     const sm = r.summary || {};
     let vtxt = '', vwarn = ''; try { say('고친 목차 링크 점검 중...'); const vr = await TocVerify.check(r.bytes, t => say(t)); vtxt = '\n\n🔎 ' + TocVerify.describe(vr); if (vr.bad.length || vr.noLinks) vwarn = ' · ⚠ 링크 점검: ' + (vr.noLinks ? '이동 링크 없음' : '어긋난 줄 ' + vr.bad.length + '개'); } catch (ve) { console.warn('toc verify', ve); }
-    if (quiet) { if (!ok && it.sT) throw new Error('서버에 올리지 못했어요 (이 기기 파일은 고쳐졌어요)'); return '단원 ' + (r.summary && r.summary.sections) + '개' + vwarn; }
+    if (quiet) { if (!ok && it.sT) throw new Error('서버에 올리지 못했어요 (이 기기 파일은 고쳐졌어요)'); return '단원 ' + (r.summary && r.summary.sections) + '개' + (sm.student ? '' : ' · ⚠ 학생 쪽수 빠짐(학생용 단원 수가 달라요)') + vwarn; }
     alert('목차를 새로 만들었어요 (단원 ' + sm.sections + '개, 목차 ' + sm.tocPagesNew + '쪽' + (sm.student ? ', 학생교재 쪽수 표시 포함' : ', 학생용을 못 읽어 학생 쪽수는 빠짐') + ').\n' + (it.sT ? (ok ? '서버(드라이브) 파일도 바꿔 올렸어요.' : '서버 업로드는 확인되지 않았어요. 목록에서 ☁ 보관 상태를 확인해 주세요.') : '') + (rec ? '' : '\n(이 기기에는 저장하지 않았어요. 필요하면 서버 파일을 내려받아 쓰세요.)') + vtxt);
   } catch (e) { if (quiet) throw e; alert('목차를 고치지 못했어요: ' + e.message); }
   if (!quiet) renderList(true);
