@@ -898,6 +898,26 @@ function actionEditSubmission_(p) {
 
 
 // ────────────── 문제은행 ──────────────
+// 시트가 「4/5」「1/2」 같은 복수정답을 날짜로 바꿔 저장해 둔 값을 「4/5」 글자로 되돌려 읽는다
+function ansCellStr_(v) {
+  if (v instanceof Date) { try { return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'M/d'); } catch (e) { return (v.getMonth() + 1) + '/' + v.getDate(); } }
+  return String(v === undefined || v === null ? '' : v);
+}
+// 정답 칸(3열)을 글자 서식으로 바꿔 앞으로는 날짜로 변환되지 않게 하고, 이미 날짜가 된 칸은 「4/5」 글자로 고친다 (처음 한 번만)
+function ensureAnswerTextFormat_(sh) {
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    if (pr.getProperty('ansTextFmt_v1')) return;
+    sh.getRange(1, 3, sh.getMaxRows(), 1).setNumberFormat('@');
+    const last = sh.getLastRow();
+    if (last >= 2) {
+      const rg = sh.getRange(2, 3, last - 1, 1), v = rg.getValues(); let ch = false;
+      v.forEach(function (r) { if (r[0] instanceof Date) { r[0] = ansCellStr_(r[0]); ch = true; } });
+      if (ch) rg.setValues(v);
+    }
+    pr.setProperty('ansTextFmt_v1', '1');
+  } catch (e) {}
+}
 function questionsSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ensureSheet_(ss, SHEET_QUESTIONS, ['id', 'unit', 'answer', 'source', 'textPreview', 'createdAt', 'fileId']);
@@ -907,6 +927,7 @@ function questionsSheet_() {
   if (!sh.getRange(1, 18).getValue()) sh.getRange(1, 18).setValue('head');     // 연관 문제의 대표(첫) 문항 번호 (없으면 빈칸)
   if (!sh.getRange(1, 19).getValue()) sh.getRange(1, 19).setValue('sub');      // 소단원 이름 (없으면 빈칸 = 대단원 전체)
   if (!sh.getRange(1, 20).getValue()) sh.getRange(1, 20).setValue('auto');     // 소단원을 자동 추정으로 채웠으면 1 (사람이 고치면 빈칸)
+  ensureAnswerTextFormat_(sh);
   return sh;
 }
 
@@ -1019,7 +1040,7 @@ function actionSaveQuestions_(p) {
     lock.waitLock(30000);
     msLock = Date.now() - L0;
     const S0 = Date.now();
-    try { sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 20).setValues(rows); SpreadsheetApp.flush(); }      // flush: 잠금을 놓기 전에 시트에 실제로 써 둬야, 동시에 온 다음 요청이 같은 행에 덮어써서 5문항이 통째로 사라지는 일이 없다
+    try { const st0 = sheet.getLastRow() + 1; sheet.getRange(st0, 3, rows.length, 1).setNumberFormat('@'); sheet.getRange(st0, 1, rows.length, 20).setValues(rows); SpreadsheetApp.flush(); }      // flush: 잠금을 놓기 전에 시트에 실제로 써 둬야, 동시에 온 다음 요청이 같은 행에 덮어써서 5문항이 통째로 사라지는 일이 없다
     finally { try { SpreadsheetApp.flush(); } catch (e) {} lock.releaseLock(); }
     msSheet = Date.now() - S0;
   }
@@ -1043,7 +1064,7 @@ function listQuestionsBuild_() {
   const questions = [];
   for (let i = 1; i < data.length; i++) {
     const r = data[i];
-    questions.push({ id: r[0], unit: r[1], answer: String(r[2]), source: r[3], textPreview: r[4], createdAt: r[5], fileId: r[6], explFileId: r[7] || '', difficulty: r[8] || '', diffScore: (r[9] === '' || r[9] === undefined) ? null : Number(r[9]),
+    questions.push({ id: r[0], unit: r[1], answer: ansCellStr_(r[2]), source: r[3], textPreview: r[4], createdAt: r[5], fileId: r[6], explFileId: r[7] || '', difficulty: r[8] || '', diffScore: (r[9] === '' || r[9] === undefined) ? null : Number(r[9]),
       numRect: parseRect_(r[10]), explNumRect: parseRect_(r[11]),
       grade: String(r[12] || ''), kind: normKind_(r[13]), school: String(r[14] || ''), year: normYear_(r[15]), num: Number(r[16]) || 0, head: Number(r[17]) || 0, sub: String(r[18] || ''), auto: Number(r[19]) || 0 });
   }
