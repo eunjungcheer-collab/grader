@@ -177,6 +177,10 @@ function handle_(e) {
       case 'driveToken': result = checkPassword_(params.password) ? { ok: true, token: ScriptApp.getOAuthToken() } : { ok: false, error: '로그인이 필요해요.' }; break;
       case 'mergeCleanup': result = actionMergeCleanup_(params); break;
       case 'mergeList': result = actionMergeList_(params); break;
+      case 'mergeMark': result = actionMergeMark_(params); break;
+      case 'listUndo': result = actionListUndo_(params); break;
+      case 'undoBatch': result = actionUndoBatch_(params); break;
+      case 'auditDates': result = actionAuditDates_(params); break;
       case 'mergeGetPart': result = actionMergeGetPart_(params); break;
       case 'mergeDelete': result = actionMergeDelete_(params); break;
       case 'deleteQuestion': result = actionDeleteQuestion_(params); break;
@@ -909,6 +913,8 @@ function ensureAnswerTextFormat_(sh) {
     const pr = PropertiesService.getScriptProperties();
     if (pr.getProperty('ansTextFmt_v1')) return;
     sh.getRange(1, 3, sh.getMaxRows(), 1).setNumberFormat('@');
+    [2, 4, 5, 13, 14, 15, 19].forEach(function (c) { try { sh.getRange(2, c, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('@'); } catch (e) {} });   // 단원·출처·학교·소단원도 날짜로 바뀌지 않게
+    try { const ex = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_EXAMS); if (ex) [2, 3].forEach(function (c) { ex.getRange(2, c, Math.max(1, ex.getMaxRows() - 1), 1).setNumberFormat('@'); }); } catch (e) {}
     const last = sh.getLastRow();
     if (last >= 2) {
       const rg = sh.getRange(2, 3, last - 1, 1), v = rg.getValues(); let ch = false;
@@ -917,6 +923,23 @@ function ensureAnswerTextFormat_(sh) {
     }
     pr.setProperty('ansTextFmt_v1', '1');
   } catch (e) {}
+}
+// 글자여야 하는 칸(단원·소단원·출처·학교·시험 이름·정답)이 시트에서 날짜로 바뀐 것이 있는지 훑어서 알려 준다 (읽기만 하고 바꾸지 않는다)
+function actionAuditDates_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), out = [];
+  const scan = function (sh, label, cols) {
+    const last = sh.getLastRow(); if (last < 2) return;
+    const hdr = sh.getRange(1, 1, 1, Math.max.apply(null, cols)).getValues()[0];
+    cols.forEach(function (c) {
+      sh.getRange(2, c, last - 1, 1).getValues().forEach(function (r, i) {
+        if (r[0] instanceof Date) out.push({ sheet: label, row: i + 2, col: String(hdr[c - 1] || c), value: ansCellStr_(r[0]) });
+      });
+    });
+  };
+  try { scan(questionsSheet_(), '문제은행', [2, 3, 4, 13, 15, 19]); } catch (e) {}
+  try { const ex = ss.getSheetByName(SHEET_EXAMS); if (ex) scan(ex, '시험지', [2, 3]); } catch (e) {}
+  return { ok: true, count: out.length, samples: out.slice(0, 8) };
 }
 function questionsSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1090,6 +1113,7 @@ function actionUpdateQuestion_(p) {
     const sheet = questionsSheet_();
     const row = findQuestionRow_(sheet, p.id);
     if (row < 0) return { ok: false, error: '문항을 찾을 수 없어요.' };
+    let snap1 = null; try { const o = sheet.getRange(row, 1, 1, 20).getValues()[0], f = {}; Object.keys(QCOL).forEach(function (k) { const hasNew = (k === 'fileId' && newImgId) || (k === 'explFileId' && newExplId) || (k === 'numRect' && p.numRect !== undefined && p.imgBase64); if (hasNew || (k !== 'fileId' && k !== 'explFileId' && k !== 'numRect' && p[k] !== undefined)) { const v = o[QCOL[k] - 1]; f[k] = k === 'answer' ? ansCellStr_(v) : (v instanceof Date ? ansCellStr_(v) : v); } }); if (Object.keys(f).length) snap1 = { items: [{ id: String(p.id), f: f }], fields: Object.keys(f) }; } catch (e) {}
     if (newImgId) { const oldI = sheet.getRange(row, 7).getValue(); sheet.getRange(row, 7).setValue(newImgId); if (oldI) { try { DriveApp.getFileById(oldI).setTrashed(true); } catch (e) {} } }
     if (newExplId) { const oldE = sheet.getRange(row, 8).getValue(); sheet.getRange(row, 8).setValue(newExplId); if (oldE) { try { DriveApp.getFileById(oldE).setTrashed(true); } catch (e) {} } }
     if (p.numRect !== undefined && p.imgBase64) sheet.getRange(row, 11).setValue(Array.isArray(p.numRect) && p.numRect.length === 4 ? JSON.stringify(p.numRect) : '');      // 문제 그림 영역을 고치면 그림 안의 번호 위치도 같이 바꾼다
@@ -1102,6 +1126,7 @@ function actionUpdateQuestion_(p) {
     if (p.sub !== undefined) sheet.getRange(row, 19).setValue(cleanText_(p.sub, 80));
     if (p.auto !== undefined) sheet.getRange(row, 20).setValue(Number(p.auto) || '');
     if (p.year !== undefined) sheet.getRange(row, 16).setValue(normYear_(p.year));
+    try { undoPushQ_(snap1, 1); } catch (e) {}
 
   SpreadsheetApp.flush();
   } finally { try { SpreadsheetApp.flush(); } catch (e) {} lockU.releaseLock(); }
@@ -1172,6 +1197,83 @@ function actionSetQuestionHeads_(p) {
     return { ok: true, updated: n };
   } finally { lock.releaseLock(); }
 }
+
+// ───────── 수정 되돌리기: 문항·시험지를 고칠 때마다 고치기 전 값을 UndoLog 시트에 적어 두고, 데이터 관리에서 되돌린다 ─────────
+const QCOL = { unit: 2, answer: 3, difficulty: 9, grade: 13, kind: 14, school: 15, year: 16, sub: 19, auto: 20, fileId: 7, explFileId: 8, numRect: 11 };
+const QLAB = { unit: '단원', answer: '정답', difficulty: '난이도', grade: '학년', kind: '구분', school: '학교', year: '연도', sub: '소단원', auto: '자동분류 표시', fileId: '문제 그림', explFileId: '해설 그림', numRect: '번호 위치' };
+function undoSheet_() { return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'UndoLog', ['id', 'at', 'kind', 'label', 'count', 'payload', 'undoneAt']); }
+function undoPush_(kind, label, count, payload) {
+  try {
+    const js = JSON.stringify(payload); if (js.length > 45000) return false;
+    const sh = undoSheet_(), id = 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    sh.appendRow([id, new Date().toISOString(), kind, label, count, js, '']);
+    const last = sh.getLastRow(); if (last > 61) sh.deleteRows(2, last - 61);
+    return true;
+  } catch (e) { return false; }
+}
+function undoSnapQ_(sheet, last, rowOf, updates) {
+  const fields = []; updates.forEach(function (u) { Object.keys(QCOL).forEach(function (f) { if (u[f] !== undefined && fields.indexOf(f) < 0 && f !== 'fileId' && f !== 'explFileId' && f !== 'numRect') fields.push(f); }); });
+  if (!fields.length) return null;
+  const cols = {}; fields.forEach(function (f) { cols[f] = sheet.getRange(2, QCOL[f], last - 1, 1).getValues(); });
+  const items = [];
+  updates.forEach(function (u) {
+    const row = rowOf[String(u.id)]; if (!row) return;
+    const f = {}; fields.forEach(function (k) { if (u[k] !== undefined) { const v = cols[k][row - 2][0]; f[k] = k === 'answer' ? ansCellStr_(v) : (v instanceof Date ? ansCellStr_(v) : v); } });
+    if (Object.keys(f).length) items.push({ id: String(u.id), f: f });
+  });
+  return { items: items, fields: fields };
+}
+function undoPushQ_(snap, n) {
+  if (!snap || !snap.items.length) return;
+  const label = snap.fields.map(function (f) { return QLAB[f]; }).join('·') + ' ' + snap.items.length + '문항 변경';
+  undoPush_('q', label, snap.items.length, { items: snap.items });
+}
+function actionListUndo_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const sh = undoSheet_(), last = sh.getLastRow(); if (last < 2) return { ok: true, items: [] };
+  const rows = sh.getRange(2, 1, last - 1, 7).getValues().reverse().slice(0, 30);
+  return { ok: true, items: rows.map(function (r) { return { id: String(r[0]), at: String(r[1]), kind: String(r[2]), label: String(r[3]), count: Number(r[4]) || 0, undone: !!r[6] }; }) };
+}
+function actionUndoBatch_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const sh = undoSheet_(), last = sh.getLastRow(); if (last < 2) return { ok: false, error: '되돌릴 기록이 없어요.' };
+  const rows = sh.getRange(2, 1, last - 1, 7).getValues(); let ri = -1;
+  for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === String(p.id)) { ri = i; break; }
+  if (ri < 0) return { ok: false, error: '그 기록을 찾을 수 없어요. (오래된 기록은 지워져요)' };
+  if (rows[ri][6]) return { ok: false, error: '이미 되돌린 기록이에요.' };
+  let payload = null; try { payload = JSON.parse(rows[ri][5]); } catch (e) {}
+  if (!payload) return { ok: false, error: '기록이 깨져서 되돌릴 수 없어요.' };
+  const kind = String(rows[ri][2]);
+  if (kind === 'exam') {
+    const r = actionUpdateExamAnswers_({ password: p.password, id: payload.examId, answers: String(payload.old).split(','), keepBlank: true, noUndo: true });
+    if (!r.ok) return r;
+    sh.getRange(ri + 2, 7).setValue(new Date().toISOString());
+    return { ok: true, restored: 1, regraded: r.regraded };
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(55000);
+  try {
+    const sheet = questionsSheet_(), lq = sheet.getLastRow(), ids = lq >= 2 ? sheet.getRange(2, 1, lq - 1, 1).getValues() : [], rowOf = {};
+    for (let i = 0; i < ids.length; i++) rowOf[String(ids[i][0])] = i + 2;
+    let n = 0, missing = 0;
+    (payload.items || []).forEach(function (it) {
+      const row = rowOf[it.id]; if (!row) { missing++; return; }
+      Object.keys(it.f).forEach(function (f) {
+        if (!QCOL[f]) return;
+        const v = it.f[f];
+        if (f === 'fileId' || f === 'explFileId') {
+          const cur = String(sheet.getRange(row, QCOL[f]).getValue() || '');
+          if (cur && cur !== v) { try { DriveApp.getFileById(cur).setTrashed(true); } catch (e) {} }
+          if (v) { try { DriveApp.getFileById(v).setTrashed(false); } catch (e) {} }
+        }
+        sheet.getRange(row, QCOL[f]).setValue(v);
+      });
+      n++;
+    });
+    sh.getRange(ri + 2, 7).setValue(new Date().toISOString());
+    SpreadsheetApp.flush();
+    return { ok: true, restored: n, missing: missing };
+  } finally { lock.releaseLock(); }
+}
 function actionUpdateQuestions_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   const updates = p.updates || [];
@@ -1187,6 +1289,7 @@ function actionUpdateQuestions_(p) {
     const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
     const rowOf = {};
     for (let i = 0; i < ids.length; i++) rowOf[String(ids[i][0])] = i + 2;
+    let snapQ = null; try { snapQ = undoSnapQ_(sheet, last, rowOf, updates); } catch (e) {}
 
     const BULK_THRESHOLD = 30;  // 자동분류처럼 한 번에 많이 바뀔 때만 "전체 다시 쓰기" 방식을 쓴다
     let n = 0;
@@ -1245,6 +1348,7 @@ function actionUpdateQuestions_(p) {
         n++;
       });
     }
+    try { undoPushQ_(snapQ, n); } catch (e) {}
     return { ok: true, updated: n };
   } finally {
     try { SpreadsheetApp.flush(); } catch (e) {}
@@ -1623,6 +1727,7 @@ function actionUpdateExamAnswers_(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    if (!p.noUndo) { try { const chg = next.reduce(function (a, x, i) { return a + (old[i] !== x ? 1 : 0); }, 0); if (chg && next.length === old.length) undoPush_('exam', '시험지 정답 ' + chg + '칸 변경 · ' + String(found.row[1]).slice(0, 30), chg, { examId: String(p.id), old: old.join(',') }); } catch (e) {} }
     exams.getRange(found.rowIndex, 3).setValue(next.join(','));
     if (p.essayNums !== undefined) exams.getRange(found.rowIndex, 11).setValue(essayCell_(p.essayNums));
     const sheet = ss.getSheetByName(SHEET_SCORES);
@@ -1954,6 +2059,19 @@ function actionMergeUpload_(p) {
   files.forEach(function (f) { f.setTrashed(true); });
   return { ok: true, done: true, size: bytes.length };
 }
+// 강사용 합본의 목차를 고쳤다는 표시(고친 날짜·학생 쪽수 포함 여부)를 서버 파일 설명에 적어 둔다. 파일을 새로 올리면 표시는 사라진다.
+function actionMergeMark_(p) {
+  if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
+  const id = String(p.id || '').replace(/[^A-Za-z0-9_-]/g, ''), kind = p.kind === 'student' ? 'student' : 'teacher';
+  if (!id) return { ok: false, error: '잘못된 요청이에요.' };
+  const it = mergeFolder_().getFilesByName(id + '__' + kind + '.pdf'); let f = null, best = 0;
+  while (it.hasNext()) { const x = it.next(); if (x.getLastUpdated().getTime() >= best) { best = x.getLastUpdated().getTime(); f = x; } }
+  if (!f) return { ok: false, error: '서버에 그 파일이 없어요.' };
+  let meta = {}; try { meta = JSON.parse(f.getDescription() || '{}'); } catch (e) {}
+  meta.toc = { fixed: !!p.fixed, student: !!p.student, sections: Number(p.sections) || 0, at: new Date().toISOString() };
+  f.setDescription(JSON.stringify(meta));
+  return { ok: true, size: f.getSize(), updated: f.getLastUpdated().toISOString() };
+}
 function actionMergeList_(p) {
   if (!checkPassword_(p.password)) return { ok: false, error: '로그인이 필요해요.' };
   // 폴더 전체를 훑지 않고 합본 PDF만 찾는다 (올리다 만 조각 파일이 많이 쌓여 있어도 느려지지 않게)
@@ -1964,7 +2082,7 @@ function actionMergeList_(p) {
       const f = it.next(), m = f.getName().match(/^([A-Za-z0-9_-]+)__(teacher|student)\.pdf$/); if (!m) continue;
       let meta = {}; try { meta = JSON.parse(f.getDescription() || '{}'); } catch (e) {}
       const r = by[m[1]] = by[m[1]] || { id: m[1], name: meta.name || m[1], date: meta.date || f.getDateCreated().toISOString() };
-      r[m[2]] = { fileId: f.getId(), size: f.getSize() };
+      r[m[2]] = { fileId: f.getId(), size: f.getSize(), updated: f.getLastUpdated().toISOString(), toc: meta.toc || null };
     }
   });
   return { ok: true, merges: Object.keys(by).map(function (k) { return by[k]; }) };

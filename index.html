@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612191900">
+<link rel="stylesheet" href="css/style.css?v=202612201800">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -59,14 +59,32 @@
   </div></details>
 </template>
 
-<script src="js/config.js?v=202612191900"></script>
-<script src="js/api.js?v=202612191900"></script>
-<script src="js/common.js?v=202612191900"></script>
+<script src="js/config.js?v=202612201800"></script>
+<script src="js/api.js?v=202612201800"></script>
+<script src="js/common.js?v=202612201800"></script>
 <script>
 if (!getTeacherPassword()) { location.replace('teacher_login.html'); }
 const MORE = { appr: 0, weak: 0 };
 function moreSum() { const el = document.getElementById('more-sum'); if (el) el.innerHTML = '🔧 분석 · 문제은행 · 학생 관리' + (MORE.weak ? ' <b style="color:#C1392B;">· 반복 오답 ' + MORE.weak + '명</b>' : '') + (MORE.appr ? ' <b style="color:#C1392B;">· 승인 대기 ' + MORE.appr + '명</b>' : ''); }
 renderHeader();
+// 접힌 메뉴는 자주 누르는 화면이 각 묶음의 위로 올라오고, 60일 넘게 안 연 화면은 흐리게 보인다 (아무것도 숨기거나 지우지 않는다)
+(function menuUse() {
+  const KEY = 'menu_use_v1'; let u = {}; try { u = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  const box = document.querySelector('#more-box .hm-list'); if (!box) return;
+  const links = [...box.querySelectorAll('a[href]')], now = Date.now();
+  // 묶음(제목 div) 단위로 나눠서, 묶음 안에서만 순서를 바꾼다
+  const groups = []; let cur = null;
+  [...box.children].forEach(el => { if (el.tagName === 'DIV') { cur = { head: el, items: [] }; groups.push(cur); } else if (el.tagName === 'A' && cur) cur.items.push(el); });
+  groups.forEach(g => {
+    const idx = new Map(g.items.map((a, i) => [a, i]));
+    g.items.sort((a, b) => ((u[b.getAttribute('href')] || {}).n || 0) - ((u[a.getAttribute('href')] || {}).n || 0) || idx.get(a) - idx.get(b));
+    g.items.forEach(a => g.head.parentNode.insertBefore(a, null));
+  });
+  // insertBefore(null)로 맨 뒤에 붙였으니, 묶음 순서가 섞이지 않게 제목과 항목을 다시 차례로 놓는다
+  groups.forEach(g => { box.appendChild(g.head); g.items.forEach(a => box.appendChild(a)); });
+  links.forEach(a => { const r = u[a.getAttribute('href')]; if (r && r.last && now - r.last > 60 * 86400000) a.style.opacity = '.55'; });
+  box.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('a[href]'); if (!a) return; const h = a.getAttribute('href'); u[h] = { n: ((u[h] || {}).n || 0) + 1, last: Date.now() }; try { localStorage.setItem(KEY, JSON.stringify(u)); } catch (e) {} });
+})();
 // 홈 배지(새 제출·미제출 / 가입 승인 대기 / 반복 오답): 서버에 한 번만 묻고, 지난번 값은 먼저 바로 보여 준다
 const TERM_WARN_ROWS = 3000;      // 제출 기록이 이 줄 수를 넘으면 새 학기 정리를 권장한다
 function termHint(n) {

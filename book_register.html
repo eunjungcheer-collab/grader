@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>교재 만들기 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612191900">
+<link rel="stylesheet" href="css/style.css?v=202612201800">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -97,18 +97,18 @@
   </div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612191900"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612191900"></script>
-<script src="js/vendor/pdf.min.js?v=202612191900"></script>
-<script src="js/config.js?v=202612191900"></script>
-<script src="js/api.js?v=202612191900"></script>
-<script src="js/common.js?v=202612191900"></script>
-<script src="js/bankcore.js?v=202612191900"></script>
-<script src="js/coverdesign.js?v=202612191900"></script>
-<script src="js/pdfui.js?v=202612191900"></script>
-<script src="js/tocfix.js?v=202612191900"></script>
-<script src="js/tocbuild.js?v=202612191900"></script>
-<script src="js/tocverify.js?v=202612191900"></script>
+<script src="js/vendor/qrcode.min.js?v=202612201800"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612201800"></script>
+<script src="js/vendor/pdf.min.js?v=202612201800"></script>
+<script src="js/config.js?v=202612201800"></script>
+<script src="js/api.js?v=202612201800"></script>
+<script src="js/common.js?v=202612201800"></script>
+<script src="js/bankcore.js?v=202612201800"></script>
+<script src="js/coverdesign.js?v=202612201800"></script>
+<script src="js/pdfui.js?v=202612201800"></script>
+<script src="js/tocfix.js?v=202612201800"></script>
+<script src="js/tocbuild.js?v=202612201800"></script>
+<script src="js/tocverify.js?v=202612201800"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true, wider: true });
@@ -482,6 +482,7 @@ async function syncToServer(rec, only) {
       const blob = rec[kind], lab = kind === 'teacher' ? '강사용' : '학생용'; if (!blob) continue;
       if (blob.size > LIM) { notes.push(lab + '(' + (blob.size / 1048576).toFixed(0) + 'MB)는 너무 커서 서버 보관을 건너뛰었어요'); continue; }
       await serverUpload(rec, kind, blob, (i, n) => say('☁ 서버(드라이브)에 보관하는 중... ' + lab + ' ' + i + '/' + n));
+      if (kind === 'teacher' && rec.tocFixed) { try { await callApi('mergeMark', { password: getTeacherPassword(), id: rec.id, kind: 'teacher', fixed: 1, student: rec.tocHasStu ? 1 : 0 }); } catch (e) {} }
       notes.push(lab + ' 보관 완료');
     }
     say('☁ ' + notes.join(' · ') + '. 강사용·학생용은 따로 보관돼요.');
@@ -1111,7 +1112,7 @@ $('go-btn').addEventListener('click', async () => {
       if (!png && bookDoc) { const pg = await bookDoc.getPage(1), vp = pg.getViewport({ scale: 3 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: cx, viewport: vp }).promise; png = c.toDataURL('image/png'); }
       if (png && sp) cover = { opts: coverOpts(), png: png, pw: sp.pw, ph: sp.ph, spot: { x: sp.x, top: sp.top, wd: sp.wd }, auto: sp.auto, bookName: bookName, secs: sections.slice().sort((a, b) => a.order - b.order).map(x => ({ name: x.name, tag: x.tag, unit: x.unit, unitName: x.unitName, order: x.order, qa: x.qa, qb: x.qb, aa: x.aa, ab: x.ab })) };
     } catch (e) { console.warn('cover save', e); }
-    const rec = { id: saveKey, name: stem, date: new Date().toISOString(), teacher: teacherBlob, student: stuBytes ? new Blob([stuBytes], { type: 'application/pdf' }) : null, cover: cover };
+    const rec = { id: saveKey, name: stem, date: new Date().toISOString(), teacher: teacherBlob, student: stuBytes ? new Blob([stuBytes], { type: 'application/pdf' }) : null, cover: cover, tocFixed: !!(withAns && $('new-toc').checked), tocHasStu: !!stuBytes };
     let savedOk = true; try { await mergeDbPut(rec); } catch (e) { savedOk = false; }
     showDownloads(rec);
     renderSaved();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>교재 관리 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612191900">
+<link rel="stylesheet" href="css/style.css?v=202612201800">
 <style>
   .ce-row { padding:10px 0; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
   .ce-row:first-child { border-top:0; }
@@ -57,16 +57,16 @@
     </div>
   </div>
 </template>
-<script src="js/vendor/pdf.min.js?v=202612191900"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612191900"></script>
-<script src="js/config.js?v=202612191900"></script>
-<script src="js/api.js?v=202612191900"></script>
-<script src="js/common.js?v=202612191900"></script>
-<script src="js/bankcore.js?v=202612191900"></script>
-<script src="js/coverdesign.js?v=202612191900"></script>
-<script src="js/tocfix.js?v=202612191900"></script>
-<script src="js/tocbuild.js?v=202612191900"></script>
-<script src="js/tocverify.js?v=202612191900"></script>
+<script src="js/vendor/pdf.min.js?v=202612201800"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612201800"></script>
+<script src="js/config.js?v=202612201800"></script>
+<script src="js/api.js?v=202612201800"></script>
+<script src="js/common.js?v=202612201800"></script>
+<script src="js/bankcore.js?v=202612201800"></script>
+<script src="js/coverdesign.js?v=202612201800"></script>
+<script src="js/tocfix.js?v=202612201800"></script>
+<script src="js/tocbuild.js?v=202612201800"></script>
+<script src="js/tocverify.js?v=202612201800"></script>
 <script>
 requireLogin();
 renderHeader({ wide: true });
@@ -178,6 +178,31 @@ async function serverDownloadRaw(fileId, onProg) {
 let SERVER = []; try { SERVER = JSON.parse(localStorage.getItem('merge_srv_cache') || '[]'); } catch (e) { SERVER = []; }
 async function srvDelete(id, kind) { const r = await callApi('mergeDelete', { password: getTeacherPassword(), id: id, kind: kind }); if (!r || !r.ok) throw new Error((r && r.error) || '서버에서 지우지 못했어요(앱스스크립트를 새 버전으로 다시 배포해야 할 수 있어요)'); return r; }
 async function srvList() { const r = await callApi('mergeList', { password: getTeacherPassword() }); if (r && r.ok) { SERVER = r.merges || []; try { localStorage.setItem('merge_srv_cache', JSON.stringify(SERVER)); } catch (e) {} } return SERVER; }
+// 서버(드라이브)에 올린 파일이 정말 바뀌었는지 다시 받아 온 목록에서 크기를 비교한다 (조용히 안 올라가는 일을 막는다)
+async function verifyUploaded(id, kind, size, mark) {
+  try {
+    if (mark) { try { await callApi('mergeMark', Object.assign({ password: getTeacherPassword(), id: id, kind: kind }, mark)); } catch (e) {} }
+    await srvList();
+    const m = SERVER.find(x => x.id === id), f = m && m[kind];
+    if (!f) return { ok: false, msg: '서버 목록에서 파일을 찾지 못했어요' };
+    if (f.size !== size) return { ok: false, msg: '서버 파일 크기(' + mb(f.size) + ')가 올린 파일(' + mb(size) + ')과 달라요' };
+    if (mark && mark.fixed && !(f.toc && f.toc.fixed)) return { ok: true, msg: '서버 파일 크기는 맞아요 (목차 표시는 서버가 아직 옛 버전이라 못 적었어요)' };
+    return { ok: true, msg: '서버 파일 크기까지 맞는 것을 확인했어요' };
+  } catch (e) { return { ok: false, msg: '확인하지 못했어요 (' + e.message + ')' }; }
+}
+const fmtMD = iso => { try { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (e) { return ''; } };
+// 강사용 파일 줄 옆에 목차 상태(고침 여부·학생 쪽수 포함·날짜)와 서버 파일의 마지막 수정 시각을 보여 준다
+function tocChip(f, rec) {
+  let h = '';
+  if (f.srv && f.srv.updated) h += ' &nbsp; <span class="muted">서버 파일 ' + fmtMD(f.srv.updated) + '</span>';
+  if (f.key !== 'teacher') return h;
+  const t = f.srv && f.srv.toc;
+  if (t && t.fixed) h += ' &nbsp; <span style="color:#145A32;font-weight:700;">📑 목차 고침 ' + fmtMD(t.at) + (t.student ? ' · 학생 쪽수 포함' : ' · <span style="color:#B45309;">학생 쪽수 없음</span>') + '</span>';
+  else if (rec && rec.tocFixed && f.srv) h += ' &nbsp; <span style="color:#B45309;font-weight:700;">📑 이 기기 파일만 고침 (서버는 아직)</span>';
+  else if (rec && rec.tocFixed) h += ' &nbsp; <span style="color:#145A32;font-weight:700;">📑 목차 고침</span>';
+  else if (f.srv || f.loc) h += ' &nbsp; <span style="color:#B45309;font-weight:700;">📑 목차 안 고침(또는 확인 안 됨)</span>';
+  return h;
+}
 const pickPdf = () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf'; i.onchange = () => res(i.files[0] || null); i.click(); });
 const mb = n => (n / 1048576).toFixed(0) + 'MB';
 let SERVER_LOADED = false, SERVER_ERR = '';
@@ -196,18 +221,24 @@ async function fixSavedToc(it, btn, quiet) {
       if (quiet) throw new Error('학생용 파일을 받지 못해 건너뛰었어요 (학생 쪽수가 빠진 목차가 만들어지기 때문이에요). 이 교재만 따로 눌러 주세요.');
       if (!confirm('학생용 파일을 받지 못했어요. 이대로 진행하면 목차에 「학생 ○쪽」이 빠져요.\n\n그래도 강사용 쪽 번호만으로 목차를 새로 만들까요?')) { renderList(true); return; }
     }
+    // 폰은 메모리가 작아서 큰 교재(강사용+학생용 합쳐 150MB 넘음)를 다루다 멈출 수 있다
+    { const tot = tBlob.size + (sBlob ? sBlob.size : 0), phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+      if (phone && tot > 150 * 1048576) {
+        if (quiet) throw new Error('파일이 커서(' + mb(tot) + ') 폰에서는 건너뛰었어요. 컴퓨터에서 이 교재만 따로 눌러 주세요.');
+        if (!confirm('이 교재는 강사용·학생용을 합쳐 ' + mb(tot) + '라서, 폰에서 하면 메모리가 부족해 중간에 멈출 수 있어요.\n\n컴퓨터에서 하시길 권해요. 그래도 지금 진행할까요?')) { renderList(true); return; }
+      } }
     const raw = rec || {};
     const r = await TocFix.rebuild({ bytes: new Uint8Array(await tBlob.arrayBuffer()), studentBytes: sBlob ? new Uint8Array(await sBlob.arrayBuffer()) : null, coverSecs: raw.cover && raw.cover.secs, bookName: it.name, insertToc: insertGeneratedToc, say: say, noNotes: !!raw.tocFixed });
     const nb = new Blob([r.bytes], { type: 'application/pdf' });
     // 되돌리기용으로 고치기 전 파일을 따로 보관한다 (보관이 안 되면 바꾸지 않는다)
     if (it.sT) { say('되돌리기용 원래 파일을 서버에 보관하는 중...'); try { await serverUpload({ id: it.id + '_beforetoc', name: it.name + ' [목차 고치기 전]' }, 'teacher', tBlob, (i, n) => say('되돌리기용 보관 ' + i + '/' + n)); } catch (e) { throw new Error('되돌리기용 보관이 안 돼서 바꾸지 않았어요. 아무것도 바뀌지 않았어요. (' + e.message + ')'); } }
     if (rec) { const m2 = Object.assign({}, rec, { teacher: nb, tocFixed: true, beforeToc: rec.beforeToc || rec.teacher || tBlob }); try { await mergeDbPut(m2); } catch (e) { console.warn('local save', e); } }
-    let ok = true;
-    if (it.sT) { say('서버에 바꿔 올리는 중...'); try { await serverUpload({ id: it.id, name: it.name }, 'teacher', nb, (i, n) => say('서버에 올리는 중... ' + i + '/' + n)); } catch (e) { ok = false; console.warn(e); } }
+    let ok = true, vup = null;
     const sm = r.summary || {};
+    if (it.sT) { say('서버에 바꿔 올리는 중...'); try { await serverUpload({ id: it.id, name: it.name }, 'teacher', nb, (i, n) => say('서버에 올리는 중... ' + i + '/' + n)); say('서버 파일 확인 중...'); vup = await verifyUploaded(it.id, 'teacher', nb.size, { fixed: 1, student: sm.student ? 1 : 0, sections: sm.sections }); if (!vup.ok) ok = false; } catch (e) { ok = false; vup = { ok: false, msg: e.message }; console.warn(e); } }
     let vtxt = '', vwarn = ''; try { say('고친 목차 링크 점검 중...'); const vr = await TocVerify.check(r.bytes, t => say(t)); vtxt = '\n\n🔎 ' + TocVerify.describe(vr); if (vr.bad.length || vr.noLinks) vwarn = ' · ⚠ 링크 점검: ' + (vr.noLinks ? '이동 링크 없음' : '어긋난 줄 ' + vr.bad.length + '개'); } catch (ve) { console.warn('toc verify', ve); }
-    if (quiet) { if (!ok && it.sT) throw new Error('서버에 올리지 못했어요 (이 기기 파일은 고쳐졌어요)'); return '단원 ' + (r.summary && r.summary.sections) + '개' + (sm.student ? '' : ' · ⚠ 학생 쪽수 빠짐(학생용 단원 수가 달라요)') + vwarn; }
-    alert('목차를 새로 만들었어요 (단원 ' + sm.sections + '개, 목차 ' + sm.tocPagesNew + '쪽' + (sm.student ? ', 학생교재 쪽수 표시 포함' : ', 학생용을 못 읽어 학생 쪽수는 빠짐') + ').\n' + (it.sT ? (ok ? '서버(드라이브) 파일도 바꿔 올렸어요.' : '서버 업로드는 확인되지 않았어요. 목록에서 ☁ 보관 상태를 확인해 주세요.') : '') + (rec ? '' : '\n(이 기기에는 저장하지 않았어요. 필요하면 서버 파일을 내려받아 쓰세요.)') + vtxt);
+    if (quiet) { if (!ok && it.sT) throw new Error('서버에 올리지 못했어요 (이 기기 파일은 고쳐졌어요)' + (vup ? ' · ' + vup.msg : '')); return '단원 ' + (r.summary && r.summary.sections) + '개' + (sm.student ? '' : ' · ⚠ 학생 쪽수 빠짐(학생용 단원 수가 달라요)') + vwarn; }
+    alert('목차를 새로 만들었어요 (단원 ' + sm.sections + '개, 목차 ' + sm.tocPagesNew + '쪽' + (sm.student ? ', 학생교재 쪽수 표시 포함' : ', 학생용을 못 읽어 학생 쪽수는 빠짐') + ').\n' + (it.sT ? (ok ? '✅ 서버(드라이브) 파일도 바꿔 올렸어요. ' + (vup ? vup.msg : '') : '❌ 서버 반영이 확인되지 않았어요. ' + (vup ? vup.msg + '. ' : '') + '이 기기 파일은 고쳐졌으니, 목록에서 「☁ 서버 파일을 이 기기 파일로 교체」를 눌러 다시 올려 주세요.') : '') + (rec ? '' : '\n(이 기기에는 저장하지 않았어요. 필요하면 서버 파일을 내려받아 쓰세요.)') + vtxt);
   } catch (e) { if (quiet) throw e; alert('목차를 고치지 못했어요: ' + e.message); }
   if (!quiet) renderList(true);
 }
@@ -291,7 +322,7 @@ async function renderList(fresh) {
     files.forEach(f => {
       const line = document.createElement('div'); line.style.cssText = 'padding:7px 0; border-top:1px dashed #e3e6ee;';
       const size = f.loc ? f.loc.size : (f.srv ? f.srv.size : 0);
-      line.innerHTML = '<div style="margin:2px 0;"><b style="display:inline-block;min-width:54px;">' + f.lab + '</b> ' + (size ? mb(size) : '<span class="muted">파일 없음</span>') + ' &nbsp; ' + (f.loc ? '<span style="color:#145A32;font-weight:700;">📱 이 기기 저장됨</span>' : '<span class="muted">📱 이 기기 없음</span>') + ' &nbsp; ' + (f.srv ? '<span style="color:#145A32;font-weight:700;">☁ 서버 보관됨</span>' : '<span style="color:#B45309;font-weight:700;">☁ 서버 보관 안 됨</span>') + '</div>';
+      line.innerHTML = '<div style="margin:2px 0;"><b style="display:inline-block;min-width:54px;">' + f.lab + '</b> ' + (size ? mb(size) : '<span class="muted">파일 없음</span>') + ' &nbsp; ' + (f.loc ? '<span style="color:#145A32;font-weight:700;">📱 이 기기 저장됨</span>' : '<span class="muted">📱 이 기기 없음</span>') + ' &nbsp; ' + (f.srv ? '<span style="color:#145A32;font-weight:700;">☁ 서버 보관됨</span>' : '<span style="color:#B45309;font-weight:700;">☁ 서버 보관 안 됨</span>') + tocChip(f, rec) + '</div>';
       const bar = document.createElement('div');
       const add = (label, fn, danger) => { const busy = /^☁/.test(label) && UPLOADING.has(f.srvId + '|' + f.srvKind); const b = document.createElement('button'); if (busy) { b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin:3px 6px 3px 0;'; b.disabled = true; b.textContent = '☁ 올리는 중... (끝날 때까지 기다려 주세요)'; bar.appendChild(b); return; } b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin:3px 6px 3px 0;' + (danger ? 'color:#C1392B;' : ''); b.textContent = label; let armed = false, tm = null, lab0 = label; b.onclick = async () => { if (danger && !armed) { armed = true; b.textContent = '⚠ 정말 삭제할까요? 한 번 더 누르면 삭제돼요'; b.style.background = '#FDECEA'; tm = setTimeout(() => { armed = false; b.textContent = lab0; b.style.background = ''; }, 6000); return; } clearTimeout(tm); b.disabled = true; try { await fn(b); } catch (e) { alert(e.message || e); } renderList(true); }; bar.appendChild(b); };
       const upload = (b, word) => serverUpload({ id: f.srvId, name: f.srvName }, f.srvKind, f.loc, (i, n) => { b.textContent = '☁ ' + word + ' ' + i + '/' + n; });

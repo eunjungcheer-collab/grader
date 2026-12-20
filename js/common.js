@@ -1,17 +1,38 @@
-window.APP_BUILD = '202612191900';
+window.APP_BUILD = '202612201800';
 // ── 새 버전 자동 적용: 켤 때마다 build.txt(캐시 없이)와 비교해 다르면 저장본을 비우고 한 번 새로고침 ──
+// 화면을 오래 켜 둔 채로 있어도, 다른 앱에 갔다 돌아올 때(2분 이상 지났으면) 다시 확인해서 새 버전이 있으면 아래에 「새로고침」 안내를 띄운다 (작업 중인 화면을 마음대로 새로고침하지는 않는다)
 (function () {
   try {
     if (window.self !== window.top) return;
-    fetch('build.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      t = (t || '').trim(); if (!/^\d{12}$/.test(t) || t === window.APP_BUILD) return;
-      var k = 'upd_try_' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
-      var done = function () { var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); };
+    var wipe = function (t, then) {
       var jobs = [];
       if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (x) { return caches.delete(x); })); }));
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (x) { return x.update(); })); }));
+      var done = function () { var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); };
       Promise.all(jobs).then(done, done);
-    }).catch(function () {});
+    };
+    var banner = function (t) {
+      if (document.getElementById('newver-bar')) return;
+      var d = document.createElement('div'); d.id = 'newver-bar';
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99998;background:#0e1e5b;color:#fff;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:14px;';
+      d.innerHTML = '<span style="flex:1;min-width:180px;">🔄 새 버전(' + t + ')이 나왔어요. 지금 화면은 옛 버전(' + window.APP_BUILD + ')이에요.</span><button type="button" id="newver-go" style="border:0;border-radius:8px;padding:8px 12px;font-weight:700;background:#ffd24a;color:#222;">지금 새로고침</button><button type="button" id="newver-x" style="border:0;background:transparent;color:#fff;font-size:18px;">✕</button>';
+      document.body.appendChild(d);
+      document.getElementById('newver-go').onclick = function () { wipe(t); };
+      document.getElementById('newver-x').onclick = function () { d.remove(); };
+    };
+    var lastCheck = 0;
+    var check = function (auto) {
+      lastCheck = Date.now();
+      fetch('build.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        t = (t || '').trim(); if (!/^\d{12}$/.test(t) || t === window.APP_BUILD) return;
+        var k = 'upd_try_' + t;
+        if (auto && !sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); wipe(t); return; }
+        var show = function () { if (document.body) banner(t); else document.addEventListener('DOMContentLoaded', function () { banner(t); }); };
+        show();
+      }).catch(function () {});
+    };
+    check(true);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - lastCheck > 120000) check(false); });
   } catch (e) {}
 })();
 function renderHeader(opts) {
