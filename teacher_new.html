@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>새 시험지 등록 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612281900">
+<link rel="stylesheet" href="css/style.css?v=202612282000">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -163,18 +163,18 @@
   </form>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612281900"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612281900"></script>
-<script src="js/printpdf.js?v=202612281900"></script>
-<script src="js/vendor/pdf.min.js?v=202612281900"></script>
-<script src="js/config.js?v=202612281900"></script>
-<script src="js/api.js?v=202612281900"></script>
-<script src="js/common.js?v=202612281900"></script>
-<script src="js/ocr.js?v=202612281900"></script>
-<script src="js/bankcore.js?v=202612281900"></script>
-<script src="js/pdfui.js?v=202612281900"></script>
-<script src="js/regioneditors.js?v=202612281900"></script>
-<script src="js/pdfview.js?v=202612281900"></script>
+<script src="js/vendor/qrcode.min.js?v=202612282000"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612282000"></script>
+<script src="js/printpdf.js?v=202612282000"></script>
+<script src="js/vendor/pdf.min.js?v=202612282000"></script>
+<script src="js/config.js?v=202612282000"></script>
+<script src="js/api.js?v=202612282000"></script>
+<script src="js/common.js?v=202612282000"></script>
+<script src="js/ocr.js?v=202612282000"></script>
+<script src="js/bankcore.js?v=202612282000"></script>
+<script src="js/pdfui.js?v=202612282000"></script>
+<script src="js/regioneditors.js?v=202612282000"></script>
+<script src="js/pdfview.js?v=202612282000"></script>
 <script>
 requireLogin();
 ensureToc();
@@ -2574,7 +2574,7 @@ $('new-exam-form').addEventListener('submit', async function (e) {
     const ex = await callApi('listExams', { password: getTeacherPassword() });
     const sameL = ex && ex.ok ? (ex.exams || []).filter(x => String(x.title).trim() === title) : [], same = sameL.length;
     if (same && window.__auto && !window.__forceReplace) { await autoSkip(title + ' (같은 이름이 이미 있어요)', { id: sameL[0].id, title: title }); return; }
-    if (same && !REPLACE_ID && !confirm('"' + title + '" 이름의 시험지가 이미 ' + same + '개 있어요.\n같은 PDF를 또 올리는 거라면 중복이에요. 그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
+    if (same && !REPLACE_ID && !window.__forceReplace && !confirm('"' + title + '" 이름의 시험지가 이미 ' + same + '개 있어요.\n같은 PDF를 또 올리는 거라면 중복이에요. 그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
   } catch (e) {}
   const answers = answerInputs.map(i => i.value);
   const missing = answers.map((a, i) => a ? null : i + 1).filter(Boolean);
@@ -2608,7 +2608,7 @@ $('new-exam-form').addEventListener('submit', async function (e) {
     const dupOf = await findDupExam(answers);
     hideSpinner();
     if (dupOf && window.__auto && !window.__forceReplace) { await autoSkip(title + ' (「' + dupOf.title + '」와 내용이 같아요)', { id: dupOf.id, title: dupOf.title }); return; }
-    if (dupOf && !REPLACE_ID && !confirm('이미 등록된 「' + dupOf.title + '」와 내용이 같은 시험지예요' + (dupOf.hit ? ' (문항 ' + dupOf.hit + '/' + dupOf.n + '개 일치)' : ' (정답이 모두 같아요)') + '.\n제목만 다르게 또 올리는 거라면 중복이에요.\n\n그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
+    if (dupOf && !REPLACE_ID && !window.__forceReplace && !confirm('이미 등록된 「' + dupOf.title + '」와 내용이 같은 시험지예요' + (dupOf.hit ? ' (문항 ' + dupOf.hit + '/' + dupOf.n + '개 일치)' : ' (정답이 모두 같아요)') + '.\n제목만 다르게 또 올리는 거라면 중복이에요.\n\n그래도 새로 등록할까요?\n(취소하면 이 시험지는 건너뛰고 다음 시험지로 넘어가요)')) { if (queueTotal > 1) await skipToNext(title + ' (중복)'); return; }
   } catch (e) { hideSpinner(); console.warn('중복 비교 실패', e); }
   $('submit-btn').disabled = true;
   showSpinner('QR 만들고 PDF에 찍는 중...');
