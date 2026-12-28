@@ -4324,6 +4324,8 @@
     const pd = await pageItems(doc, p);
     const norm = it => String(it.str).replace(/\s+/g, '');
     const heads = pd.items.filter(it => /^(문항|번호|문번|문항번호)$/.test(norm(it)));
+    // 칸이 좁아 「문」「항」이 두 줄로 나뉜 머리글: 합쳐서 하나로 본다
+    pd.items.filter(it => norm(it) === '문').forEach(m1 => { const h2 = pd.items.find(it => norm(it) === '항' && Math.abs(it.x - m1.x) < 8 && it.top > m1.top && it.top - m1.top < 30); if (h2) heads.push(Object.assign({}, m1, { str: '문항', top: (m1.top + h2.top) / 2, bottom: Math.max(m1.bottom || 0, h2.bottom || 0) })); });
     const ansH = pd.items.filter(it => /^정답$/.test(norm(it)));
     if (heads.length < 1 || !ansH.length) return null;
     const out = {};
@@ -4343,8 +4345,11 @@
       nums.forEach(nm => {
         const n = parseInt(norm(nm), 10);
         const as = pd.items.filter(it => Math.abs(it.top - nm.top) < 5 && it.x >= ansLo && it.x < ansHi).sort((u, v) => u.x - v.x);
-        const t = as.map(it => String(it.str)).join('').replace(/[\s,，·/]/g, '');
-        if (/^[1-5]{1,5}$/.test(t) && !(n in out)) out[n] = Array.from(new Set(t.split(''))).sort().join('');
+        const t = as.filter(it => !/^(AND|OR)$/i.test(norm(it))).map(it => String(it.str)).join('').replace(/[\s,，·/]/g, '');
+        // 「복수 구분」 칸에 AND(모두 맞아야 정답)/OR(하나만 맞아도 정답)가 적힌 표: AND → 12, OR → 1/2
+        const mod = pd.items.find(it => Math.abs(it.top - nm.top) < 5 && it.x >= ansLo && it.x < ansHi + 70 && /^(AND|OR)$/i.test(norm(it)));
+        if (mod && /^[1-5]{2,5}$/.test(t) && !(n in out)) { const dg = Array.from(new Set(t.split(''))).sort(); out[n] = /^OR$/i.test(norm(mod)) ? dg.join('/') : dg.join(''); }
+        else if (/^[1-5]{1,5}$/.test(t) && !(n in out)) out[n] = Array.from(new Set(t.split(''))).sort().join('');
         else { const c = t.match(/^[①②③④⑤]{1,5}$/); if (c && !(n in out)) out[n] = multiAnswerText(t) || CIRCLED[t.charAt(0)]; }
       });
     });
