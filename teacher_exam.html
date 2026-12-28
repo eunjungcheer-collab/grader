@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0B1F5C">
 <title>시험지 상세 - 자동 채점 시스템</title>
-<link rel="stylesheet" href="css/style.css?v=202612211600">
+<link rel="stylesheet" href="css/style.css?v=202612281800">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,15 +17,15 @@
   <div id="detail-container" class="muted">불러오는 중...</div>
 </template>
 
-<script src="js/vendor/qrcode.min.js?v=202612211600"></script>
-<script src="js/config.js?v=202612211600"></script>
-<script src="js/api.js?v=202612211600"></script>
-<script src="js/common.js?v=202612211600"></script>
-<script src="js/vendor/pdf-lib.min.js?v=202612211600"></script>
-<script src="js/bankcore.js?v=202612211600"></script>
-<script src="js/vendor/pdf.min.js?v=202612211600"></script>
-<script src="js/printpdf.js?v=202612211600"></script>
-<script src="js/pdfui.js?v=202612211600"></script>
+<script src="js/vendor/qrcode.min.js?v=202612281800"></script>
+<script src="js/config.js?v=202612281800"></script>
+<script src="js/api.js?v=202612281800"></script>
+<script src="js/common.js?v=202612281800"></script>
+<script src="js/vendor/pdf-lib.min.js?v=202612281800"></script>
+<script src="js/bankcore.js?v=202612281800"></script>
+<script src="js/vendor/pdf.min.js?v=202612281800"></script>
+<script src="js/printpdf.js?v=202612281800"></script>
+<script src="js/pdfui.js?v=202612281800"></script>
 <script>
 requireLogin();
 renderHeader();
@@ -287,6 +287,11 @@ async function makeTeacherFromBank(exam, say) {
       }
       const prog = (i, n) => { noteEl.textContent = '🖨️ 인쇄 준비 중... ' + i + '/' + n + '쪽'; };
       function _h32(t) { let h = 5381; t = String(t); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+      // 시험지 목록의 숨은 창(?embed=1) 안에서는 인쇄 창이 안 뜨는 브라우저가 있어서(창 속의 창 속의 PDF), PDF 내용만 목록 화면에 넘겨 거기서 인쇄한다
+      async function sendPrint(bytes) {
+        if (window.parent !== window) { const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); window.parent.postMessage({ wnPrint: 'bytes', buf: buf }, location.origin, [buf]); return true; }
+        setupPdfJs(); return printPdfBytes(bytes, prog);
+      }
       async function printStudentPdf() {
         const ckey = stuId ? 'stu:' + stuId + ':' + _h32((res.answers || []).join('|')) + ':' + (res.title || '') : '';
         let bytes = ckey ? await pdfCacheGet(ckey) : null;
@@ -296,11 +301,11 @@ async function makeTeacherFromBank(exam, say) {
           if (!b) throw new Error('PDF를 받지 못했어요. 서버를 새 버전으로 배포했는지 확인하거나, 「학생용만 받기」로 받아서 인쇄해 주세요.');
           bytes = new Uint8Array(await b.arrayBuffer()); if (ckey) pdfCachePut(ckey, bytes);
         } else noteEl.textContent = '저장해 둔 PDF로 인쇄해요...';
-        setupPdfJs(); return printPdfBytes(bytes, prog);
+        return sendPrint(bytes);
       }
       async function printTeacherPdf() {
         const t = await obtainTeacher(); if (!t) throw new Error('강사용 PDF를 만들 수 없는 시험지예요.');
-        setupPdfJs(); return printPdfBytes(new Uint8Array(await t.blob.arrayBuffer()), prog);
+        return sendPrint(new Uint8Array(await t.blob.arrayBuffer()));
       }
       // 시험지 목록에서 숨은 창(?embed=1)으로 열렸을 때: 진행 상황을 목록 화면에 알려 준다 (이 화면은 보이지 않는다)
       { const al = (res.composeRecipe && res.composeRecipe.aliases) || [], box = document.getElementById('alias-box');
