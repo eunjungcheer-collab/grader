@@ -809,7 +809,7 @@ function extractSchoolYear(txt) {
   let school = '';
   const t1 = txt.replace(/\s+/g, ' ');
   let m, re = /(^|[^가-힣])([가-힣]{2,5}?)(중학교(?=[에의은는가를과도로]|[^가-힣]|$)|중(?![가-힣]))/g;
-  while ((m = re.exec(t1))) { const nm = m[2] + '중'; if ((!/^중학교/.test(m[3]) && (BAD.test(nm) || WORD_JUNG.test(nm))) || /^(고|초|중등|과학|학원)/.test(m[2]) && m[2].length < 3) continue; school = nm; break; }
+  while ((m = re.exec(t1))) { const nm = m[2] + '중'; if ((!/^중학교/.test(m[3]) && (BAD.test(nm) || WORD_JUNG.test(nm) || nm.length >= 6)) || /^(고|초|중등|과학|학원)/.test(m[2]) && m[2].length < 3) continue; school = nm; break; }
   let year = '';
   const ym = t1.match(/(20\d\d)\s*(학년도|년도|년)/); if (ym) year = ym[1] + (ym[2] === '년' ? '년' : '학년도');
   return { school: school, year: year, mock: /모의\s*(고사|평가|시험)|모평|변형|유사|대비|예상\s*문제|적중|실전/.test(txt) };   // 모의고사·변형·유사·대비 문제는 학교 기출이 아니다 (이름에 학교가 있어도)

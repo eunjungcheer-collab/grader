@@ -565,7 +565,7 @@ function guessMeta(fileName) {
     sc = stripGrade(sc).replace(/(^|\s)과학(?=\s|$)/g, ' ').replace(/기출\s*문제|기출/g, ' ').replace(/중등|\bPDF\b/gi, ' ');
     sc = sc.replace(/20\d\d\s*(학년도|년도|년)?/g, ' ').replace(/\s+/g, ' ').trim();
     let sm = sc.match(/(^|\s)([가-힣]{2,6}(?:중학교|중))(?=\s|$)/);
-    if (sm && !/중학교$/.test(sm[2]) && WORD_JUNG_API.test(sm[2])) sm = null;      // 「한밤중」·「공부중」 같은 낱말은 학교 이름이 아니다                     // 학교 이름은 맨 앞으로: "불암중 1학기 기말고사"
+    if (sm && !/중학교$/.test(sm[2]) && (WORD_JUNG_API.test(sm[2]) || sm[2].length >= 6)) sm = null;      // 「한밤중」·「공부중」 같은 낱말은 학교 이름이 아니다                     // 학교 이름은 맨 앞으로: "불암중 1학기 기말고사"
     if (sm && sm[2] !== '중등' && !/^중[123]?$/.test(sm[2])) sc = (sm[2] + ' ' + sc.replace(sm[0], ' ')).replace(/\s+/g, ' ').trim();
     return { grade: grade, unit: '', kind: kind, school: sc, year: year };
   }
