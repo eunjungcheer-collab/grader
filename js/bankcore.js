@@ -3367,6 +3367,13 @@
     if (x1 < 0) return null;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     if (bw < 14 || bh < 14 || bw / bh > 1.35 || bh / bw > 1.35) return null;       // 원 모양(거의 정사각형)이 아니면 숫자 표시가 아니다
+    {   // 한글 글자(미, 은 …)도 정사각형이라 걸러지지 않으니, 동그라미 테두리가 실제로 이어져 있는지 본다: 둘레 24곳 중 대부분이 검고, 네 모서리 바깥은 비어 있어야 한다
+      const cxx = x0 + bw / 2, cyy = y0 + bh / 2, rx = bw / 2 - 1, ry = bh / 2 - 1; let hit = 0;
+      for (let t = 0; t < 24; t++) { const ang = t * Math.PI / 12; let ok = false; for (let dr = -2; dr <= 2 && !ok; dr++) { const px = Math.round(cxx + (rx + dr * 0.6) * Math.cos(ang)), py = Math.round(cyy + (ry + dr * 0.6) * Math.sin(ang)); if (px >= 0 && py >= 0 && px < w && py < h && dk(px, py) > 0.35) ok = true; } if (ok) hit++; }
+      const cw = Math.max(2, Math.round(bw * 0.1)), ch = Math.max(2, Math.round(bh * 0.1)); let cornerInk = 0, cornerN = 0;
+      [[x0, y0], [x1 - cw + 1, y0], [x0, y1 - ch + 1], [x1 - cw + 1, y1 - ch + 1]].forEach(q => { for (let yy = q[1]; yy < q[1] + ch; yy++) for (let xx = q[0]; xx < q[0] + cw; xx++) { cornerN++; if (dk(xx, yy) > 0.45) cornerInk++; } });
+      if (hit < 20 || cornerInk > cornerN * 0.12) return null;
+    }
     const N = 20, v = new Float32Array(N * N), side = Math.max(bw, bh);
     const ox = x0 - (side - bw) / 2, oy = y0 - (side - bh) / 2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -4550,14 +4557,33 @@
   // ── 주관식(서술형·단답형) 문항 추정: 문제 글자에 "쓰시오/서술하시오/설명하시오…" 같은 말이 있으면 주관식으로 본다.
   //    ①②③④⑤ 보기가 3개 이상 글자로 읽히면 객관식으로 본다.
   const SUBJ_RE = /서술형|서답형|서술하시오|서술하고|쓰시오|설명하시오|밝히시오|적으시오|말하시오|구하시오|풀이 과정|과정을 쓰|이유를 쓰|쓰고|물음에 답하시오|답하시오|서술|논술|빈칸에?\s*들어갈 말을?\s*쓰|들어갈 말을 쓰/;
+  // 정답표 칸에 「1 서술형」「8 주관식」처럼 글자로 적힌 문항 번호들
+  async function tableSubjectiveMarks(doc, scan) {
+    const marks = {};
+    for (const p of (scan.answerPages || [])) {
+      let pd; try { pd = await pageItems(doc, p); } catch (e) { continue; }
+      const nums = pd.items.filter(it => /^\d{1,2}$/.test(it.str.trim()));
+      pd.items.forEach(it => {
+        if (!/^(서술형|서답형|주관식|단답형|논술형)$/.test(it.str.replace(/\s+/g, ''))) return;
+        let best = null, bd = 1e9;
+        nums.forEach(nm => { const dx = it.x - (nm.x + (nm.w || 6)), dy = Math.abs(nm.base - it.base); if (dx > -3 && dx < 70 && dy < 5 && dx + dy < bd) { bd = dx + dy; best = nm; } });
+        if (best) marks[parseInt(best.str.trim(), 10)] = true;
+      });
+    }
+    return marks;
+  }
   async function subjectiveGuess(doc, scan) {
     const cache = {}, out = {};
+    let tmark = {}; try { tmark = await tableSubjectiveMarks(doc, scan); } catch (e) {}
+    if (Object.keys(tmark).length < 1) tmark = {};
     for (const q of scan.questions) {
       const qt = await textInRect(doc, cache, q.page, q.rect);
       const choices = (qt.match(/[①②③④⑤]/g) || []).length;
       const ans = scan.answers && scan.answers[q.num];
       // 정답 자리에 문장이 적혀 있으면(서술형 정답) 문제 안에 ①②③ 단계 표시가 있어도 서술형이다
-      out[q.num] = !!(ans && ans.written) || (choices < 3 && SUBJ_RE.test(qt));
+      // 「※ 그림은 … 나타낸 것이다. 다음 물음에 답하시오.」처럼 여러 문항이 같이 쓰는 지문 머리글의 「답하시오」는 서술형 표시가 아니다
+      const qt2 = qt.replace(/※[^※]*?답\s*하\s*시\s*오\.?/g, ' ').replace(/다\s*음\s*물\s*음\s*에\s*답\s*하\s*시\s*오\.?/g, ' ');
+      out[q.num] = !!(ans && ans.written) || !!tmark[q.num] || (choices < 3 && SUBJ_RE.test(qt2));
     }
     return out;
   }
